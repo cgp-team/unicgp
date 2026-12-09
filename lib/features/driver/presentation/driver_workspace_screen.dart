@@ -16,6 +16,7 @@ import 'package:unicgp/features/demo/data/demo_store.dart';
 import 'package:unicgp/features/demo/domain/demo_models.dart';
 import 'package:unicgp/features/driver/data/driver_repository.dart';
 import 'package:unicgp/features/driver/domain/driver_models.dart';
+import 'package:unicgp/features/driver/presentation/delivery_proof_sheet.dart';
 
 class DriverWorkspaceScreen extends ConsumerWidget {
   const DriverWorkspaceScreen({super.key});
@@ -375,11 +376,12 @@ class _CurrentShiftHero extends ConsumerWidget {
                   await Future<void>.delayed(
                     AppMotion.duration(context, AppMotion.state),
                   );
-                  if (!context.mounted) return;
+                  if (!context.mounted) return false;
                   ref.read(demoStoreProvider).advanceShift(shift.shiftId);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(content: Text(status == 0 ? '班次已发车' : '班次已完成')),
                   );
+                  return true;
                 },
               ),
             ],
@@ -416,17 +418,22 @@ class _CargoActionCard extends ConsumerWidget {
             icon:
                 order.status < 2 ? Icons.inventory_2_outlined : Icons.done_all,
             label: order.status < 2 ? '确认装车' : '确认妥投',
-            confirmTitle: order.status >= 2 ? '确认货物已妥投？' : null,
-            confirmMessage: '请确认货物已交付收件人。',
             onAction: () async {
-              await Future<void>.delayed(
-                AppMotion.duration(context, AppMotion.state),
+              final delivery = order.status >= 2;
+              final evidence = await showDeliveryProofSheet(
+                context,
+                title: delivery ? '妥投确认' : '装车确认',
+                action: delivery ? '确认妥投' : '确认装车',
               );
-              if (!context.mounted) return;
-              ref.read(demoStoreProvider).advanceCargo(order.orderNo);
+              if (evidence == null || !context.mounted) return false;
+              ref.read(demoStoreProvider).advanceCargo(
+                    order.orderNo,
+                    evidence: evidence,
+                  );
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(order.status < 2 ? '装车已确认' : '妥投已确认')),
+                SnackBar(content: Text(delivery ? '妥投已确认' : '装车已确认')),
               );
+              return true;
             },
           ),
         ],
@@ -489,12 +496,13 @@ class _ShiftCard extends ConsumerWidget {
                 await Future<void>.delayed(
                   AppMotion.duration(context, AppMotion.state),
                 );
-                if (!context.mounted) return;
+                if (!context.mounted) return false;
                 ref.read(demoStoreProvider).advanceShift(shift.shiftId);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                       content: Text(shift.status == 0 ? '班次已发车' : '班次已完成')),
                 );
+                return true;
               },
             ),
           ],
@@ -517,7 +525,7 @@ class _DriverActionButton extends StatefulWidget {
 
   final String label;
   final IconData icon;
-  final Future<void> Function() onAction;
+  final Future<bool> Function() onAction;
   final String? confirmTitle;
   final String? confirmMessage;
   final Color? backgroundColor;
@@ -529,7 +537,6 @@ class _DriverActionButton extends StatefulWidget {
 
 class _DriverActionButtonState extends State<_DriverActionButton> {
   bool _busy = false;
-  bool _submitting = false;
   bool _success = false;
   Timer? _feedbackTimer;
 
@@ -583,15 +590,16 @@ class _DriverActionButtonState extends State<_DriverActionButton> {
         return;
       }
     }
-    setState(() => _submitting = true);
     await _haptic(25);
-    await widget.onAction();
-    if (!mounted) return;
+    final applied = await widget.onAction();
+    if (!applied || !mounted) {
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
     await _haptic(100);
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _submitting = false;
       _success = true;
     });
     _feedbackTimer?.cancel();
@@ -610,7 +618,6 @@ class _DriverActionButtonState extends State<_DriverActionButton> {
       child: AppButton(
         label: widget.label,
         icon: widget.icon,
-        loading: _submitting,
         success: _success,
         style: FilledButton.styleFrom(
           backgroundColor: widget.backgroundColor,

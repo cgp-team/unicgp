@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
+import 'package:unicgp/features/demo/domain/demo_models.dart';
+import 'package:unicgp/features/driver/presentation/delivery_proof_sheet.dart';
+import 'package:unicgp/features/driver/presentation/order_evidence_card.dart';
 
 class DriverRoutesScreen extends ConsumerWidget {
   const DriverRoutesScreen({super.key});
@@ -105,11 +108,35 @@ class DriverEarningsScreen extends StatelessWidget {
   }
 }
 
-class DriverHandoverScreen extends ConsumerWidget {
+class DriverHandoverScreen extends ConsumerStatefulWidget {
   const DriverHandoverScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DriverHandoverScreen> createState() => _DriverHandoverState();
+}
+
+class _DriverHandoverState extends ConsumerState<DriverHandoverScreen> {
+  bool _opening = false;
+
+  Future<void> _confirm(DriverHandover item) async {
+    if (_opening) return;
+    setState(() => _opening = true);
+    final evidence = await showDeliveryProofSheet(
+      context,
+      title: '交接确认',
+      action: '确认交接',
+    );
+    if (!mounted) return;
+    setState(() => _opening = false);
+    if (evidence == null) return;
+    ref.read(demoStoreProvider).completeHandover(item.id, evidence: evidence);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('交接已确认')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final store = ref.watch(demoStoreProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('货物交接')),
@@ -119,29 +146,42 @@ class DriverHandoverScreen extends ConsumerWidget {
         separatorBuilder: (_, __) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
           final item = store.handovers[index];
-          return Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(item.cargoName,
-                      style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  Text(item.orderNo),
-                  Text('${item.station} · ${item.nextVehicle}'),
-                  const SizedBox(height: 16),
-                  if (item.status == '已交接')
-                    const Chip(label: Text('已交接'))
-                  else
-                    FilledButton.icon(
-                      onPressed: () => store.completeHandover(item.id),
-                      icon: const Icon(Icons.handshake_outlined),
-                      label: const Text('确认交接'),
-                    ),
-                ],
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.cargoName,
+                          style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(height: 8),
+                      Text(item.orderNo),
+                      Text('${item.station} · ${item.nextVehicle}'),
+                      const SizedBox(height: 16),
+                      if (item.status == '已交接')
+                        const Chip(label: Text('已交接'))
+                      else
+                        FilledButton.icon(
+                          onPressed: _opening ? null : () => _confirm(item),
+                          icon: const Icon(Icons.handshake_outlined),
+                          label: const Text('确认交接'),
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+              if (item.evidence != null) ...[
+                const SizedBox(height: 8),
+                OrderEvidenceCard(
+                  title: '交接凭证',
+                  evidence: item.evidence!,
+                  heroTag: 'handover-evidence-${item.id}',
+                ),
+              ],
+            ],
           );
         },
       ),

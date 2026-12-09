@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:unicgp/core/widgets/app_components.dart';
+import 'package:unicgp/core/widgets/image_preview.dart';
 import 'package:unicgp/core/widgets/responsive.dart';
 import 'package:unicgp/features/assistant/data/evidence_picker.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
@@ -151,19 +152,11 @@ class _AfterSalesScreenState extends ConsumerState<AfterSalesScreen> {
                       style: Theme.of(context).textTheme.titleSmall),
                   const SizedBox(height: 8),
                   if (_imagePath != null)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(16),
-                      child: Image.file(
-                        File(_imagePath!),
-                        height: 180,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const SizedBox(
-                          height: 120,
-                          child:
-                              Center(child: Icon(Icons.broken_image_outlined)),
-                        ),
-                      ),
+                    ImagePreviewButton(
+                      image: FileImage(File(_imagePath!)),
+                      heroTag: 'after-sales-${widget.orderNo}-draft',
+                      label: '售后凭证',
+                      height: 180,
                     ),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
@@ -212,14 +205,11 @@ class _SubmittedRequest extends StatelessWidget {
                 Text(request.description),
                 if (request.imagePath != null) ...[
                   const SizedBox(height: 16),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.file(
-                      File(request.imagePath!),
-                      height: 220,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                    ),
+                  ImagePreviewButton(
+                    image: FileImage(File(request.imagePath!)),
+                    heroTag: 'after-sales-${request.orderNo}',
+                    label: '售后凭证',
+                    height: 220,
                   ),
                 ],
               ],

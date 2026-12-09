@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:unicgp/core/platform/harmony_dialogs.dart';
+import 'package:unicgp/core/platform/system_share.dart';
 import 'package:unicgp/core/widgets/responsive.dart';
 import 'package:unicgp/core/widgets/tracking_timeline.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
@@ -101,7 +102,16 @@ class ShoppingOrderDetailScreen extends ConsumerWidget {
     }
     final order = matches.first;
     return Scaffold(
-      appBar: AppBar(title: Text(order.statusName)),
+      appBar: AppBar(
+        title: Text(order.statusName),
+        actions: [
+          ShareTextButton(
+            text: '掌上客货邮购物订单 ${order.orderNo}\n'
+                '${order.productName} · ${order.statusName}\n'
+                '${order.quantity}件 · ¥${order.amount.toStringAsFixed(2)}',
+          ),
+        ],
+      ),
       body: ListView(
         padding: AppBreakpoints.contentPadding(context),
         children: [

@@ -51,6 +51,28 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.shanxiang.buspost/share")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "shareText") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val text = call.argument<String>("text")?.trim().orEmpty()
+                if (text.isEmpty()) {
+                    result.error("empty_content", "Nothing to share", null)
+                    return@setMethodCallHandler
+                }
+                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, text)
+                }
+                try {
+                    startActivity(Intent.createChooser(sendIntent, "分享掌上客货邮"))
+                    result.success(true)
+                } catch (_: ActivityNotFoundException) {
+                    result.error("unavailable", "No share target is available", null)
+                }
+            }
     }
 
     private fun requestListening(result: MethodChannel.Result) {

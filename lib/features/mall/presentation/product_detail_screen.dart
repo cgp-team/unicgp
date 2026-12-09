@@ -6,7 +6,9 @@ import 'package:unicgp/core/session/auth_session.dart';
 import 'package:unicgp/features/assistant/presentation/checkout_assistant.dart';
 import 'package:unicgp/features/assistant/presentation/smart_guide_sheet.dart';
 import 'package:unicgp/core/theme/app_theme.dart';
+import 'package:unicgp/core/platform/system_share.dart';
 import 'package:unicgp/core/widgets/app_components.dart';
+import 'package:unicgp/core/widgets/image_preview.dart';
 import 'package:unicgp/core/widgets/responsive.dart';
 import 'package:unicgp/features/auth/application/auth_controller.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
@@ -230,6 +232,11 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
               ),
         title: wide ? const Text('商品详情') : null,
         actions: [
+          ShareTextButton(
+            text: '掌上客货邮 · ${product.name}\n'
+                '${product.fromVillage ?? '产地待确认'} · '
+                '¥${product.price?.toStringAsFixed(2) ?? '--'} / ${product.unit ?? '件'}',
+          ),
           IconButton(
             tooltip: favorite ? '取消收藏' : '收藏',
             onPressed: () => store.toggleFavorite(product.id),
@@ -325,34 +332,17 @@ class _ProductGallery extends StatelessWidget {
       button: true,
       label: '放大商品图片',
       child: GestureDetector(
-        onTap: () => showDialog<void>(
-          context: context,
-          builder: (dialogContext) => Dialog.fullscreen(
-            backgroundColor: Colors.black,
-            child: Stack(
-              children: [
-                Center(
-                  child: InteractiveViewer(
-                    child: ProductImage(
-                      image: product.image,
-                      height: MediaQuery.sizeOf(dialogContext).height,
-                      width: MediaQuery.sizeOf(dialogContext).width,
-                      fit: BoxFit.contain,
-                    ),
-                  ),
-                ),
-                SafeArea(
-                  child: IconButton(
-                    tooltip: '关闭大图',
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    icon:
-                        const Icon(Icons.close, color: Colors.white, size: 30),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        onTap: () {
+          final path = product.image;
+          if (path != null) {
+            showImagePreview(
+              context,
+              image: AssetImage(path),
+              heroTag: 'product-image-${product.id}',
+              label: product.name,
+            );
+          }
+        },
         child: Stack(
           children: [
             Hero(

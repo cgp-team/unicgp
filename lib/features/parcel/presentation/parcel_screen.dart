@@ -4,13 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:unicgp/core/platform/system_share.dart';
 import 'package:unicgp/core/session/auth_session.dart';
+import 'package:unicgp/core/widgets/image_preview.dart';
 import 'package:unicgp/core/widgets/responsive.dart';
 import 'package:unicgp/core/widgets/tracking_timeline.dart';
 import 'package:unicgp/features/parcel/presentation/pickup_code.dart';
 import 'package:unicgp/features/auth/application/auth_controller.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
 import 'package:unicgp/features/demo/domain/demo_models.dart';
+import 'package:unicgp/features/driver/presentation/order_evidence_card.dart';
 
 class ParcelScreen extends ConsumerStatefulWidget {
   const ParcelScreen({super.key});
@@ -234,9 +237,14 @@ class _ShoppingList extends StatelessWidget {
 }
 
 class CargoTrackingScreen extends ConsumerWidget {
-  const CargoTrackingScreen({super.key, required this.orderNo});
+  const CargoTrackingScreen({
+    super.key,
+    required this.orderNo,
+    this.shareService = const SystemShareService(),
+  });
 
   final String orderNo;
+  final SystemShareService shareService;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -253,6 +261,13 @@ class CargoTrackingScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text(order.statusName),
         actions: [
+          ShareTextButton(
+            service: shareService,
+            text: '掌上客货邮运单 ${order.orderNo}\n'
+                '${order.cargoName} · ${order.statusName}\n'
+                '${order.pickupStation} → ${order.deliveryStation}\n'
+                '${order.eta}',
+          ),
           IconButton(
             tooltip: '复制单号',
             onPressed: () {
@@ -290,18 +305,10 @@ class CargoTrackingScreen extends ConsumerWidget {
             ),
             if (order.photoPath != null) ...[
               const SizedBox(height: 16),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.file(
-                  File(order.photoPath!),
-                  height: 200,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox(
-                    height: 120,
-                    child: Center(child: Icon(Icons.broken_image_outlined)),
-                  ),
-                ),
+              ImagePreviewButton(
+                image: FileImage(File(order.photoPath!)),
+                heroTag: 'cargo-photo-${order.orderNo}',
+                label: '货物照片',
               ),
             ],
             const SizedBox(height: 16),
@@ -344,6 +351,22 @@ class CargoTrackingScreen extends ConsumerWidget {
                   trailing: Text(leg.status),
                 ),
               ),
+            if (order.loadingEvidence != null) ...[
+              const SizedBox(height: 16),
+              OrderEvidenceCard(
+                title: '装车凭证',
+                evidence: order.loadingEvidence!,
+                heroTag: 'loading-evidence-${order.orderNo}',
+              ),
+            ],
+            if (order.deliveryEvidence != null) ...[
+              const SizedBox(height: 16),
+              OrderEvidenceCard(
+                title: '妥投凭证',
+                evidence: order.deliveryEvidence!,
+                heroTag: 'delivery-evidence-${order.orderNo}',
+              ),
+            ],
             const SizedBox(height: 24),
             Text('物流进度', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 16),

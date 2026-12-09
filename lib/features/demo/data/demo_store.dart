@@ -781,17 +781,56 @@ class DemoStore extends ChangeNotifier {
     return order;
   }
 
-  void advanceCargo(String orderNo) {
+  void advanceCargo(String orderNo, {OrderEvidence? evidence}) {
     final order = cargoOrders.firstWhere((item) => item.orderNo == orderNo);
     if (order.status < 2) {
       order.status = 2;
       order.statusName = '运输中';
-      order.timeline
-          .insert(0, const TrackingEvent('刚刚', '运输已开始', '司机已确认装车并发车'));
+      order.loadingEvidence = evidence;
+      order.timeline.insert(
+        0,
+        TrackingEvent(
+          '刚刚',
+          '运输已开始',
+          '司机已确认装车${evidence?.note.isNotEmpty == true ? ' · ${evidence!.note}' : ''}',
+        ),
+      );
+      notifications.insert(
+        0,
+        NoticeEntry(
+          notifications.length + 1,
+          '货物已装车',
+          '${order.cargoName}已开始运输。',
+          '刚刚',
+          orderNo,
+          false,
+        ),
+      );
     } else if (order.status == 2) {
       order.status = 4;
       order.statusName = '已完成';
-      order.timeline.insert(0, const TrackingEvent('刚刚', '已妥投', '收件人已完成签收'));
+      order.deliveryEvidence = evidence;
+      order.timeline.insert(
+        0,
+        TrackingEvent(
+          '刚刚',
+          '已妥投',
+          '司机已确认交付${evidence?.note.isNotEmpty == true ? ' · ${evidence!.note}' : ''}',
+        ),
+      );
+      notifications.insert(
+        0,
+        NoticeEntry(
+          notifications.length + 1,
+          '货物已妥投',
+          '${order.cargoName}已完成交付。',
+          '刚刚',
+          orderNo,
+          false,
+        ),
+      );
+    } else {
+      return;
     }
     notifyListeners();
   }
@@ -817,8 +856,22 @@ class DemoStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void completeHandover(int id) {
-    handovers.firstWhere((item) => item.id == id).status = '已交接';
+  void completeHandover(int id, {OrderEvidence? evidence}) {
+    final handover = handovers.firstWhere((item) => item.id == id);
+    if (handover.status == '已交接') return;
+    handover.status = '已交接';
+    handover.evidence = evidence;
+    notifications.insert(
+      0,
+      NoticeEntry(
+        notifications.length + 1,
+        '交接已完成',
+        '${handover.orderNo} · ${handover.station}',
+        '刚刚',
+        handover.orderNo,
+        false,
+      ),
+    );
     notifyListeners();
   }
 

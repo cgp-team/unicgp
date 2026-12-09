@@ -15,6 +15,18 @@ class TransportLeg {
   final String status;
 }
 
+class OrderEvidence {
+  const OrderEvidence({
+    required this.imagePath,
+    required this.note,
+    required this.time,
+  });
+
+  final String? imagePath;
+  final String note;
+  final String time;
+}
+
 class CargoOrder {
   CargoOrder({
     required this.orderNo,
@@ -37,6 +49,8 @@ class CargoOrder {
     this.volumeM3,
     this.isFresh = false,
     this.photoPath,
+    this.loadingEvidence,
+    this.deliveryEvidence,
   });
 
   final String orderNo;
@@ -59,6 +73,8 @@ class CargoOrder {
   final double? volumeM3;
   final bool isFresh;
   final String? photoPath;
+  OrderEvidence? loadingEvidence;
+  OrderEvidence? deliveryEvidence;
 }
 
 class ProductOrder {
@@ -187,8 +203,15 @@ class FeedbackEntry {
 }
 
 class DriverHandover {
-  DriverHandover(this.id, this.orderNo, this.cargoName, this.station,
-      this.nextVehicle, this.status);
+  DriverHandover(
+    this.id,
+    this.orderNo,
+    this.cargoName,
+    this.station,
+    this.nextVehicle,
+    this.status, {
+    this.evidence,
+  });
 
   final int id;
   final String orderNo;
@@ -196,4 +219,5 @@ class DriverHandover {
   final String station;
   final String nextVehicle;
   String status;
+  OrderEvidence? evidence;
 }

@@ -3,12 +3,14 @@ import { FlutterAbility, FlutterEngine, MethodChannel, StandardMethodCodec } fro
 import { GeneratedPluginRegistrant } from '../plugins/GeneratedPluginRegistrant';
 import HarmonyDialogs from '../nativeui/HarmonyDialogs';
 import HarmonyServices from '../nativeui/HarmonyServices';
+import HarmonyShare from '../nativeui/HarmonyShare';
 import { AbilityConstant, Want } from '@kit.AbilityKit';
 import '../intents/CargoIntents';
 
 export default class EntryAbility extends FlutterAbility {
   private harmonyChannel: MethodChannel | null = null;
   private intentChannel: MethodChannel | null = null;
+  private shareChannel: MethodChannel | null = null;
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     super.onCreate(want, launchParam);
@@ -37,6 +39,12 @@ export default class EntryAbility extends FlutterAbility {
     )
     this.intentChannel.setMethodCallHandler(new HarmonyServices(this.context))
     HarmonyServices.setChannel(this.intentChannel)
+    this.shareChannel = new MethodChannel(
+      flutterEngine.dartExecutor,
+      'com.shanxiang.buspost/share',
+      StandardMethodCodec.INSTANCE
+    )
+    this.shareChannel.setMethodCallHandler(new HarmonyShare(this.context))
   }
 
   onDestroy() {
@@ -46,6 +54,8 @@ export default class EntryAbility extends FlutterAbility {
     HarmonyServices.setChannel(null)
     this.intentChannel?.setMethodCallHandler(null)
     this.intentChannel = null
+    this.shareChannel?.setMethodCallHandler(null)
+    this.shareChannel = null
     super.onDestroy()
   }
 }

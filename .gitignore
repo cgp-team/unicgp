@@ -1,0 +1,57 @@
+# Local toolchains and dependency caches
+.toolchains/
+
+# Dart / Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+*.iml
+
+# Android
+android/.gradle/
+android/local.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+
+# iOS
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/ephemeral/
+ios/Flutter/Flutter.podspec
+ios/Flutter/flutter_export_environment.sh
+ios/Runner/GeneratedPluginRegistrant.*
+
+# HarmonyOS
+/.hvigor/
+ohos/.hvigor/
+ohos/.idea/
+ohos/oh_modules/
+ohos/node_modules/
+ohos/**/build/
+ohos/local.properties
+ohos/build-profile.json5
+
+# Local configuration and signing
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+key.properties
+local.properties
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+flutter_*.log

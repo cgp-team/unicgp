@@ -1,0 +1,21 @@
+{
+  "forms": [
+    {
+      "name": "parcel_status",
+      "displayName": "$string:parcel_card_name",
+      "description": "$string:parcel_card_description",
+      "src": "./ets/form/ParcelCard.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "colorMode": "auto",
+      "isDefault": true,
+      "updateEnabled": false,
+      "defaultDimension": "2*4",
+      "supportDimensions": ["2*2", "2*4"],
+      "isDynamic": true
+    }
+  ]
+}

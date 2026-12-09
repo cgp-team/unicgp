@@ -1,0 +1,33 @@
+name: unicgp
+description: Cross-platform cargo, passenger and postal service client.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.6.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  dio: 5.7.0
+  flutter_riverpod: 2.6.1
+  flutter_secure_storage: 9.2.2
+  flutter_secure_storage_ohos:
+    git:
+      url: https://gitee.com/openharmony-sig/fluttertpc_flutter_secure_storage.git
+      ref: br_v9.2.2_ohos
+      path: flutter_secure_storage_ohos
+  flutter_svg: 2.0.17
+  go_router: 14.8.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/products/
+    - assets/icons/

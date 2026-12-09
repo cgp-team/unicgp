@@ -26,3 +26,42 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug --no-pub
+      - name: Upload Android APK
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: unicgp-android-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Android Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: flutter-android
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: unicgp-android-debug
+          path: release
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          package="unicgp-${version}-debug.apk"
+          mv release/app-debug.apk "$package"
+          title="掌上客货邮 ${GITHUB_REF_NAME}"
+          notes="Android 演示调试安装包，内置演示数据；未配置正式发布签名。iOS 与鸿蒙版本请在本地构建。"
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$package" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$title" --notes "$notes" --latest
+          else
+            gh release create "$GITHUB_REF_NAME" "$package" --repo "$GITHUB_REPOSITORY" --title "$title" --notes "$notes" --latest --verify-tag
+          fi
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json url --jq .url

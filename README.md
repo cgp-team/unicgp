@@ -73,7 +73,18 @@ HarmonyOS SDK 26、ohpm 和 hvigor 已通过 doctor。arm64 与 x64 debug HAP �
 
 ## 持续集成
 
-`.github/workflows/ci.yml` 在公共 Ubuntu runner 上执行格式化、静态分析、测试和 Android debug 构建。鸿蒙构建依赖项目现有 Flutter-OH、HarmonyOS 工具链与本地签名环境，后续使用已配置这些依赖的自托管 Windows runner 接入；公共 CI 不把这部分标记为已覆盖。
+`.github/workflows/ci.yml` 在公共 Ubuntu runner 上执行格式化、静态分析、测试和 Android debug 构建。普通 `main` 推送与 PR 不创建 Release。
+
+需要发布演示版本时，先同步 `pubspec.yaml` 中的版本号，再创建并推送对应的版本标签：
+
+```bat
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+标签以 `v` 开头时，CI 通过后自动创建或更新同名 GitHub Release，上传 `unicgp-<版本>-debug.apk`。该文件是内置演示数据的调试安装包，未配置正式发布签名，不等同于应用市场发布版本。重复运行同一标签会覆盖同名 APK，保留已有 Release。
+
+鸿蒙构建依赖项目现有 Flutter-OH、HarmonyOS 工具链与本地签名环境，iOS 需要 macOS / Xcode，两者均保持本地手动构建，不在公共 CI 中运行。
 
 ## 设备命令行
 

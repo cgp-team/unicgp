@@ -1,15 +1,32 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unicgp/features/demo/data/demo_storage.dart';
 import 'package:unicgp/features/demo/domain/demo_models.dart';
 import 'package:unicgp/features/driver/domain/driver_models.dart';
 import 'package:unicgp/features/home/domain/home_models.dart';
 import 'package:unicgp/features/mall/domain/product.dart';
 
-final demoStoreProvider =
-    ChangeNotifierProvider<DemoStore>((ref) => DemoStore());
+final demoStoreProvider = ChangeNotifierProvider<DemoStore>(
+  (ref) => DemoStore(storage: ref.read(demoStorageProvider)),
+);
 
 class DemoStore extends ChangeNotifier {
-  final MemberProfile customerProfile = const MemberProfile(
+  DemoStore({DemoStorage? storage}) : _storage = storage {
+    restored = _restore();
+  }
+
+  final DemoStorage? _storage;
+  late final Future<void> restored;
+  final Set<String> _dirtyKeys = {};
+  Future<void> _storageOperations = Future<void>.value();
+
+  Future<void> get persisted => _storageOperations;
+  Map<String, dynamic>? sendDraft;
+  Map<String, String> _passwords = {};
+  MemberProfile customerProfile = const MemberProfile(
     id: 1,
     nickname: '李晓明',
     avatar: null,
@@ -539,6 +556,13 @@ class DemoStore extends ChangeNotifier {
       );
     }
     notifyListeners();
+    unawaited(_write(
+        'preferences',
+        jsonEncode({
+          'taste': tastePreference,
+          'pickup': pickupLocation,
+          'alerts': seasonalAlertsEnabled,
+        })));
   }
 
   void prepareBundle(List<Product> selection) {
@@ -638,6 +662,7 @@ class DemoStore extends ChangeNotifier {
       favoriteProductIds.remove(productId);
     }
     notifyListeners();
+    unawaited(_write('favorites', jsonEncode(favoriteProductIds.toList())));
   }
 
   void _changeStock(int productId, int delta) {
@@ -719,6 +744,10 @@ class DemoStore extends ChangeNotifier {
     required String delivery,
     required double weight,
     required int itemCount,
+    String cargoType = '普通货物',
+    double? volumeM3,
+    bool isFresh = false,
+    String? photoPath,
   }) {
     final order = CargoOrder(
       orderNo:
@@ -738,6 +767,10 @@ class DemoStore extends ChangeNotifier {
       eta: '班次分配后显示',
       timeline: [const TrackingEvent('刚刚', '寄件已提交', '货物审核通过，等待分配班次')],
       legs: [TransportLeg(pickup, delivery, '待分配车辆', '待分配')],
+      cargoType: cargoType,
+      volumeM3: volumeM3,
+      isFresh: isFresh,
+      photoPath: photoPath,
     );
     cargoOrders.insert(0, order);
     notifications.insert(
@@ -819,10 +852,150 @@ class DemoStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _restore() async {
+    final storage = _storage;
+    if (storage == null) return;
+    try {
+      final values = await Future.wait<String?>([
+        storage.read('profile'),
+        storage.read('preferences'),
+        storage.read('favorites'),
+        storage.read('recent'),
+        storage.read('send_draft'),
+        storage.read('passwords'),
+      ]);
+      if (!_dirtyKeys.contains('profile') && values[0] != null) {
+        customerProfile = MemberProfile.fromJson(
+          Map<String, dynamic>.from(jsonDecode(values[0]!) as Map),
+        );
+      }
+      if (!_dirtyKeys.contains('preferences') && values[1] != null) {
+        final preferences = Map<String, dynamic>.from(
+          jsonDecode(values[1]!) as Map,
+        );
+        tastePreference = preferences['taste']?.toString() ?? tastePreference;
+        pickupLocation = preferences['pickup']?.toString() ?? pickupLocation;
+        seasonalAlertsEnabled = preferences['alerts'] == true;
+      }
+      if (!_dirtyKeys.contains('favorites') && values[2] != null) {
+        favoriteProductIds
+          ..clear()
+          ..addAll(
+            (jsonDecode(values[2]!) as List)
+                .map((item) => (item as num).toInt()),
+          );
+      }
+      if (!_dirtyKeys.contains('recent') && values[3] != null) {
+        recentSearches
+          ..clear()
+          ..addAll(
+              (jsonDecode(values[3]!) as List).map((item) => item.toString()));
+      }
+      if (!_dirtyKeys.contains('send_draft') && values[4] != null) {
+        sendDraft = Map<String, dynamic>.from(jsonDecode(values[4]!) as Map);
+      }
+      if (!_dirtyKeys.contains('passwords') && values[5] != null) {
+        _passwords = Map<String, String>.from(jsonDecode(values[5]!) as Map);
+      }
+      notifyListeners();
+    } on Object {
+      return;
+    }
+  }
+
+  void saveProfile({required String nickname, String? avatar}) {
+    customerProfile = MemberProfile(
+      id: customerProfile.id,
+      nickname: nickname,
+      avatar: avatar,
+      mobile: customerProfile.mobile,
+    );
+    notifyListeners();
+    unawaited(_write(
+        'profile',
+        jsonEncode({
+          'id': customerProfile.id,
+          'nickname': customerProfile.nickname,
+          'avatar': customerProfile.avatar,
+          'mobile': customerProfile.mobile,
+        })));
+  }
+
+  String passwordFor(String mobile) => _passwords[mobile] ?? '123456';
+
+  void changePassword(String mobile, String current, String next) {
+    if (passwordFor(mobile) != current) {
+      throw StateError('当前密码不正确');
+    }
+    if (next.length < 4 || next.length > 16) {
+      throw StateError('密码长度应为 4–16 位');
+    }
+    _passwords[mobile] = next;
+    notifyListeners();
+    unawaited(_write('passwords', jsonEncode(_passwords)));
+  }
+
+  Future<bool> saveSendDraft(
+    Map<String, dynamic> value, {
+    bool notify = true,
+  }) async {
+    sendDraft = value;
+    if (notify) notifyListeners();
+    return _write('send_draft', jsonEncode(value));
+  }
+
+  Future<void> clearSendDraft({bool notify = true}) async {
+    sendDraft = null;
+    await _delete('send_draft');
+    if (notify) notifyListeners();
+  }
+
+  Future<bool> clearLocalDemoData() async {
+    for (final key in const [
+      'profile',
+      'preferences',
+      'favorites',
+      'recent',
+      'send_draft',
+      'passwords',
+    ]) {
+      if (!await _delete(key)) return false;
+    }
+    return true;
+  }
+
+  Future<bool> _write(String key, String value) {
+    return _persist(key, (storage) => storage.write(key, value));
+  }
+
+  Future<bool> _delete(String key) {
+    return _persist(key, (storage) => storage.delete(key));
+  }
+
+  Future<bool> _persist(
+    String key,
+    Future<void> Function(DemoStorage storage) operation,
+  ) {
+    _dirtyKeys.add(key);
+    final result = _storageOperations.then((_) async {
+      await restored;
+      try {
+        final storage = _storage;
+        if (storage != null) await operation(storage);
+        return true;
+      } on Object {
+        return false;
+      }
+    });
+    _storageOperations = result.then((_) {});
+    return result;
+  }
+
   void addRecentSearch(String orderNo) {
     recentSearches.remove(orderNo);
     recentSearches.insert(0, orderNo);
     if (recentSearches.length > 5) recentSearches.removeLast();
     notifyListeners();
+    unawaited(_write('recent', jsonEncode(recentSearches)));
   }
 }

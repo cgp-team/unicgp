@@ -6,6 +6,7 @@ import 'package:unicgp/features/address/presentation/addresses_screen.dart';
 import 'package:unicgp/features/feedback/presentation/feedback_screen.dart';
 import 'package:unicgp/features/notification/presentation/notifications_screen.dart';
 import 'package:unicgp/features/auth/presentation/login_screen.dart';
+import 'package:unicgp/features/demo/data/demo_storage.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
 import 'package:unicgp/features/driver/data/driver_repository.dart';
 import 'package:unicgp/features/driver/domain/driver_models.dart';
@@ -25,7 +26,10 @@ Widget host(
   bool disableAnimations = false,
 }) {
   return ProviderScope(
-    overrides: overrides,
+    overrides: [
+      demoStorageProvider.overrideWithValue(MemoryDemoStorage()),
+      ...overrides,
+    ],
     child: MaterialApp(
       theme: theme ?? AppTheme.light(),
       builder: (context, child) => MediaQuery(

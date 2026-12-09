@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unicgp/core/network/api_exception.dart';
 import 'package:unicgp/core/session/auth_session.dart';
+import 'package:unicgp/features/demo/data/demo_store.dart';
 
 abstract final class DemoAccounts {
   static const customerMobile = '13800138000';
@@ -10,14 +11,18 @@ abstract final class DemoAccounts {
 }
 
 final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => const AuthRepository(),
+  (ref) => AuthRepository(store: ref.read(demoStoreProvider)),
 );
 
 class AuthRepository {
-  const AuthRepository();
+  const AuthRepository({DemoStore? store}) : _store = store;
+
+  final DemoStore? _store;
 
   Future<AuthSession> passwordLogin(String mobile, String password) async {
-    if (password != DemoAccounts.password || !_isDemoMobile(mobile)) {
+    await _store?.restored;
+    if (password != (_store?.passwordFor(mobile) ?? DemoAccounts.password) ||
+        !_isDemoMobile(mobile)) {
       throw const ApiException(ApiErrorKind.business, '账号或密码不正确');
     }
     return _session(mobile);

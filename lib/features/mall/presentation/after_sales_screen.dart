@@ -44,7 +44,7 @@ class _AfterSalesScreenState extends ConsumerState<AfterSalesScreen> {
       final path = await widget.picker.pickImage();
       if (!mounted) return;
       setState(() {
-        _imagePath = path;
+        if (path != null) _imagePath = path;
         _picking = false;
       });
     } on EvidencePickerException {

@@ -7,6 +7,7 @@ import 'package:unicgp/core/widgets/responsive.dart';
 import 'package:unicgp/core/widgets/tracking_timeline.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
 import 'package:unicgp/features/mall/presentation/product_image.dart';
+import 'package:unicgp/features/parcel/presentation/pickup_code.dart';
 
 class ShoppingOrdersScreen extends ConsumerWidget {
   const ShoppingOrdersScreen({super.key});
@@ -171,6 +172,10 @@ class ShoppingOrderDetailScreen extends ConsumerWidget {
           Text('配送进度', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 16),
           TrackingTimeline(events: order.timeline),
+          if (order.status == 0 || order.status == 1) ...[
+            const SizedBox(height: 24),
+            PickupCode(orderNo: order.orderNo),
+          ],
           if (order.status >= 1 && order.status != 3)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),

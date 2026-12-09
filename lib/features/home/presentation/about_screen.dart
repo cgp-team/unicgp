@@ -1,14 +1,67 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:unicgp/core/session/auth_session.dart';
 import 'package:unicgp/core/theme/app_theme.dart';
 import 'package:unicgp/core/widgets/responsive.dart';
+import 'package:unicgp/features/auth/application/auth_controller.dart';
 import 'package:unicgp/features/auth/data/auth_repository.dart';
+import 'package:unicgp/features/demo/data/demo_store.dart';
 
-class AboutScreen extends StatelessWidget {
+class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
+  Future<void> _switchRole(
+    BuildContext context,
+    WidgetRef ref,
+    String mobile,
+  ) async {
+    final store = ref.read(demoStoreProvider);
+    await ref.read(authControllerProvider.notifier).passwordLogin(
+          mobile,
+          store.passwordFor(mobile),
+        );
+    if (!context.mounted) return;
+    context.go(mobile == DemoAccounts.driverMobile ? '/driver' : '/home');
+  }
+
+  Future<void> _reset(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('重置演示数据？'),
+        content: const Text('将清除本机保存的资料、偏好、收藏、最近查询和寄件草稿。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('重置'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final role = ref.read(authControllerProvider).session?.role;
+    final cleared = await ref.read(demoStoreProvider).clearLocalDemoData();
+    if (!context.mounted) return;
+    if (!cleared) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('本机数据未能清除，请重试')),
+      );
+      return;
+    }
+    ref.invalidate(demoStoreProvider);
+    ref.invalidate(authRepositoryProvider);
+    context.go(role == AppRole.driver ? '/driver' : '/home');
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
+    final store = ref.watch(demoStoreProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('关于')),
       body: ListView(
@@ -28,8 +81,11 @@ class AboutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Center(
-              child: Text('掌上客货邮',
-                  style: Theme.of(context).textTheme.headlineSmall)),
+            child: Text(
+              '掌上客货邮',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+          ),
           const SizedBox(height: 4),
           const Center(child: Text('版本 0.1.0')),
           const SizedBox(height: AppSpacing.xl),
@@ -42,34 +98,53 @@ class AboutScreen extends StatelessWidget {
                   Text('演示版', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 12),
                   const Text(
-                    '本版本使用内置数据。商品、车辆位置、订单与操作结果仅用于功能体验，不连接服务器，也不会产生真实业务。新产生的数据会在应用重启后重置。智能导购使用内置规则，语音识别调用设备系统能力，上新提醒仅发送到站内消息。',
+                    '本版本使用内置数据，不连接服务器，也不会产生真实业务。订单和车辆状态在重启后重置；资料、偏好、收藏、最近查询与寄件草稿保存在本机，可在下方清除。智能导购使用内置规则，语音识别调用设备系统能力，上新提醒仅发送到站内消息。',
                   ),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 16),
-          const Card(
+          Card(
             child: Column(
               children: [
                 ListTile(
-                  leading: Icon(Icons.person_outline),
-                  title: Text('客户账号'),
-                  subtitle: Text('13800138000\n密码 123456'),
+                  leading: const Icon(Icons.person_outline),
+                  title: const Text('客户账号'),
+                  subtitle: Text(
+                    '${DemoAccounts.customerMobile}\n密码 ${store.passwordFor(DemoAccounts.customerMobile)}',
+                  ),
+                  trailing: const Icon(Icons.switch_account_outlined),
+                  onTap: () =>
+                      _switchRole(context, ref, DemoAccounts.customerMobile),
                 ),
-                Divider(indent: 56),
+                const Divider(indent: 56),
                 ListTile(
-                  leading: Icon(Icons.local_shipping_outlined),
-                  title: Text('司机账号'),
-                  subtitle: Text('13900139000\n密码 123456'),
+                  leading: const Icon(Icons.local_shipping_outlined),
+                  title: const Text('司机账号'),
+                  subtitle: Text(
+                    '${DemoAccounts.driverMobile}\n密码 ${store.passwordFor(DemoAccounts.driverMobile)}',
+                  ),
+                  trailing: const Icon(Icons.switch_account_outlined),
+                  onTap: () =>
+                      _switchRole(context, ref, DemoAccounts.driverMobile),
                 ),
-                Divider(indent: 56),
-                ListTile(
+                const Divider(indent: 56),
+                const ListTile(
                   leading: Icon(Icons.sms_outlined),
                   title: Text('短信验证码'),
                   subtitle: Text(DemoAccounts.smsCode),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.restart_alt),
+              title: const Text('重置演示数据'),
+              subtitle: const Text('清除本机保存的资料、偏好、收藏、查询和草稿'),
+              onTap: () => _reset(context, ref),
             ),
           ),
           const SizedBox(height: 16),

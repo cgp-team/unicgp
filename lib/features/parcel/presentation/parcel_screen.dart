@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:unicgp/core/session/auth_session.dart';
 import 'package:unicgp/core/widgets/responsive.dart';
 import 'package:unicgp/core/widgets/tracking_timeline.dart';
+import 'package:unicgp/features/parcel/presentation/pickup_code.dart';
 import 'package:unicgp/features/auth/application/auth_controller.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
 import 'package:unicgp/features/demo/domain/demo_models.dart';
@@ -285,6 +288,22 @@ class CargoTrackingScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            if (order.photoPath != null) ...[
+              const SizedBox(height: 16),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: Image.file(
+                  File(order.photoPath!),
+                  height: 200,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox(
+                    height: 120,
+                    child: Center(child: Icon(Icons.broken_image_outlined)),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             Card(
               child: Padding(
@@ -299,6 +318,16 @@ class CargoTrackingScreen extends ConsumerWidget {
                     Text(
                         '${order.itemCount}件 · ${order.weightKg}kg · ¥${order.fee.toStringAsFixed(2)}'),
                     Text('收件人 ${order.receiver} ${order.receiverMobile}'),
+                    Text(
+                        '${order.cargoType}${order.volumeM3 == null ? '' : ' · ${order.volumeM3}m³'}'),
+                    if (order.isFresh)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Chip(
+                          avatar: Icon(Icons.eco_outlined),
+                          label: Text('生鲜优先配载'),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -319,6 +348,10 @@ class CargoTrackingScreen extends ConsumerWidget {
             Text('物流进度', style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 16),
             TrackingTimeline(events: order.timeline),
+            if (order.status != 4) ...[
+              const SizedBox(height: 24),
+              PickupCode(orderNo: order.orderNo),
+            ],
           ],
         ),
       ),

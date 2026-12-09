@@ -13,7 +13,9 @@ import 'package:unicgp/features/mall/presentation/product_image.dart';
 enum _ProductCategory { all, fruit, eggs, tea, pantry, local }
 
 class MallScreen extends ConsumerStatefulWidget {
-  const MallScreen({super.key});
+  const MallScreen({super.key, this.favoritesOnly = false});
+
+  final bool favoritesOnly;
 
   @override
   ConsumerState<MallScreen> createState() => _MallScreenState();
@@ -57,6 +59,7 @@ class _MallScreenState extends ConsumerState<MallScreen> {
   @override
   Widget build(BuildContext context) {
     final store = ref.watch(demoStoreProvider);
+    if (widget.favoritesOnly) _favoritesOnly = true;
     final products =
         store.products.where((item) => _matches(item, store)).toList();
     return Scaffold(
@@ -68,7 +71,7 @@ class _MallScreenState extends ConsumerState<MallScreen> {
         label: const Text('AI导购'),
       ),
       appBar: AppBar(
-        title: const Text('山货商城'),
+        title: Text(_favoritesOnly ? '我的收藏' : '山货商城'),
         actions: [
           IconButton(
             tooltip: _favoritesOnly ? '显示全部' : '只看收藏',

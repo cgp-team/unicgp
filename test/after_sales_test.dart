@@ -62,6 +62,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -420));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('提交售后申请'));
     await tester.pump();
     expect(find.text('请填写问题描述'), findsOneWidget);
@@ -70,9 +72,14 @@ void main() {
       find.byType(TextFormField),
       '到货后发现部分商品腐损',
     );
+    await tester.drag(find.byType(ListView), const Offset(0, -420));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('提交售后申请'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('查看售后'), 200);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.drag(find.byType(ListView), const Offset(0, -420));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('查看售后'));
     await tester.tap(find.text('查看售后'));
     await tester.pumpAndSettle();
 

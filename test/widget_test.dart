@@ -8,6 +8,7 @@ import 'package:unicgp/core/session/session_store.dart';
 import 'package:unicgp/features/assistant/presentation/bundle_checkout_screen.dart';
 import 'package:unicgp/features/auth/application/auth_controller.dart';
 import 'package:unicgp/features/auth/data/auth_repository.dart';
+import 'package:unicgp/features/demo/data/demo_storage.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
 import 'package:unicgp/features/mall/presentation/shopping_orders_screen.dart';
 
@@ -28,6 +29,7 @@ Widget guestApp() {
   return ProviderScope(
     overrides: [
       sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
+      demoStorageProvider.overrideWithValue(MemoryDemoStorage()),
     ],
     child: const UniCgpApp(),
   );
@@ -80,6 +82,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
+        demoStorageProvider.overrideWithValue(MemoryDemoStorage()),
       ],
     );
     addTearDown(container.dispose);
@@ -161,6 +164,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
+        demoStorageProvider.overrideWithValue(MemoryDemoStorage()),
       ],
     );
     addTearDown(container.dispose);
@@ -196,7 +200,7 @@ void main() {
     expect(store.products.first.stock, 196);
     expect(find.text('确认订单'), findsNothing);
     expect(find.byType(ShoppingOrderDetailScreen), findsOneWidget);
-    expect(find.text(store.productOrders.first.orderNo), findsOneWidget);
+    expect(find.text(store.productOrders.first.orderNo), findsWidgets);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('商品介绍'), findsOneWidget);
@@ -264,6 +268,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
+        demoStorageProvider.overrideWithValue(MemoryDemoStorage()),
       ],
     );
     addTearDown(container.dispose);

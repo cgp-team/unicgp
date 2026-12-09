@@ -15,6 +15,7 @@ import 'package:unicgp/features/home/presentation/about_screen.dart';
 import 'package:unicgp/features/home/presentation/account_screen.dart';
 import 'package:unicgp/features/feedback/presentation/feedback_screen.dart';
 import 'package:unicgp/features/home/presentation/home_screen.dart';
+import 'package:unicgp/features/home/presentation/profile_screen.dart';
 import 'package:unicgp/features/mall/presentation/after_sales_screen.dart';
 import 'package:unicgp/features/mall/presentation/mall_screen.dart';
 import 'package:unicgp/features/mall/presentation/product_detail_screen.dart';
@@ -72,6 +73,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/startup', builder: (_, __) => const StartupScreen()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(path: '/about', builder: (_, __) => const AboutScreen()),
+      GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
       GoRoute(
         path: '/preferences',
         builder: (_, __) => const PreferencesScreen(),
@@ -136,7 +138,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/mall', builder: (_, __) => const MallScreen())
+              GoRoute(
+                path: '/mall',
+                builder: (_, state) => MallScreen(
+                  favoritesOnly: state.uri.queryParameters['favorites'] == '1',
+                ),
+              )
             ],
           ),
           StatefulShellBranch(
@@ -165,7 +172,8 @@ final routerProvider = Provider<GoRouter>((ref) {
 });
 
 bool _requiresCustomer(String location) {
-  return location == '/send' ||
+  return location == '/profile' ||
+      location == '/send' ||
       location == '/orders' ||
       location == '/bundle-checkout' ||
       location.startsWith('/shopping-order/') ||

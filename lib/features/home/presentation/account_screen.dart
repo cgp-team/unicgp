@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -105,6 +107,12 @@ class AccountScreen extends ConsumerWidget {
                           title: const Text('我的购物'),
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => context.push('/orders'),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.favorite_outline),
+                          title: const Text('我的收藏'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.go('/mall?favorites=1'),
                         ),
                         ListTile(
                           leading: const Icon(Icons.notifications_outlined),
@@ -223,36 +231,42 @@ class _ProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          children: [
-            _AccountAvatar(
-              child: Text(
-                user.nickname.characters.firstOrNull ?? '客',
-                style: Theme.of(context).textTheme.headlineSmall,
+      child: InkWell(
+        onTap: () => context.push('/profile'),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              _AccountAvatar(
+                path: user.avatar,
+                child: Text(
+                  user.nickname.characters.firstOrNull ?? '客',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
               ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    user.nickname,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    maskedMobile,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user.nickname,
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 4),
+                    Text(
+                      maskedMobile,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              const Icon(Icons.chevron_right),
+            ],
+          ),
         ),
       ),
     );
@@ -260,9 +274,10 @@ class _ProfileCard extends StatelessWidget {
 }
 
 class _AccountAvatar extends StatelessWidget {
-  const _AccountAvatar({required this.child});
+  const _AccountAvatar({required this.child, this.path});
 
   final Widget child;
+  final String? path;
 
   @override
   Widget build(BuildContext context) {
@@ -270,7 +285,17 @@ class _AccountAvatar extends StatelessWidget {
       radius: 32,
       backgroundColor: Theme.of(context).colorScheme.primaryContainer,
       foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
-      child: child,
+      child: path == null
+          ? child
+          : ClipOval(
+              child: Image.file(
+                File(path!),
+                width: 64,
+                height: 64,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => child,
+              ),
+            ),
     );
   }
 }

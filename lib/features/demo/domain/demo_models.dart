@@ -33,6 +33,10 @@ class CargoOrder {
     required this.eta,
     required this.timeline,
     required this.legs,
+    this.cargoType = '普通货物',
+    this.volumeM3,
+    this.isFresh = false,
+    this.photoPath,
   });
 
   final String orderNo;
@@ -51,6 +55,10 @@ class CargoOrder {
   final String eta;
   final List<TrackingEvent> timeline;
   final List<TransportLeg> legs;
+  final String cargoType;
+  final double? volumeM3;
+  final bool isFresh;
+  final String? photoPath;
 }
 
 class ProductOrder {

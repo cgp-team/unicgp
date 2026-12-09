@@ -9,6 +9,7 @@ import 'package:unicgp/core/session/auth_session.dart';
 import 'package:unicgp/core/theme/app_theme.dart';
 import 'package:unicgp/features/auth/application/auth_controller.dart';
 import 'package:unicgp/features/auth/data/auth_repository.dart';
+import 'package:unicgp/features/demo/data/demo_store.dart';
 
 enum _LoginMode { password, sms }
 
@@ -144,17 +145,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Future<void> _quickLogin(String mobile) async {
     if (_submitting) return;
     FocusScope.of(context).unfocus();
+    final password = ref.read(demoStoreProvider).passwordFor(mobile);
     setState(() {
       _submitting = true;
       _mode = _LoginMode.password;
       _mobileController.text = mobile;
-      _passwordController.text = DemoAccounts.password;
+      _passwordController.text = password;
       _error = null;
     });
     try {
       await ref
           .read(authControllerProvider.notifier)
-          .passwordLogin(mobile, DemoAccounts.password);
+          .passwordLogin(mobile, password);
       _goAfterLogin();
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error.message);

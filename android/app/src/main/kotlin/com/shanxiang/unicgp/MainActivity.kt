@@ -188,7 +188,7 @@ class MainActivity : FlutterActivity() {
                 callback.error("read_failed", "The selected image cannot be opened", null)
                 return
             }
-            val target = File(cacheDir, "after-sales-${System.currentTimeMillis()}.jpg")
+            val target = File(cacheDir, "image-${System.currentTimeMillis()}.jpg")
             input.use { source ->
                 target.outputStream().use { output -> source.copyTo(output) }
             }

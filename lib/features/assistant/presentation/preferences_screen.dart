@@ -51,6 +51,7 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
           ),
           const SizedBox(height: 24),
           DropdownButtonFormField<String>(
+            // ignore: deprecated_member_use
             value: _pickup,
             decoration: const InputDecoration(labelText: '常用取货点'),
             items: const [

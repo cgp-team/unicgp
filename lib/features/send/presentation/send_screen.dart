@@ -316,6 +316,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
+              // ignore: deprecated_member_use
               value: _cargoType,
               decoration: const InputDecoration(labelText: '货物类型'),
               items: [
@@ -381,6 +382,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
             ],
             const SizedBox(height: 24),
             DropdownButtonFormField<String>(
+              // ignore: deprecated_member_use
               value: _pickup,
               decoration: const InputDecoration(labelText: '取货站点'),
               items: [
@@ -413,6 +415,7 @@ class _SendScreenState extends ConsumerState<SendScreen> {
               ),
             ),
             DropdownButtonFormField<String>(
+              // ignore: deprecated_member_use
               value: _delivery,
               decoration: const InputDecoration(labelText: '送达站点'),
               items: [

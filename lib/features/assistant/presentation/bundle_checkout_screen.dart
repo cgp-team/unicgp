@@ -144,6 +144,7 @@ class _BundleCheckoutScreenState extends ConsumerState<BundleCheckoutScreen> {
           CheckoutAssistant(itemCount: items.length, route: route),
           const SizedBox(height: 20),
           DropdownButtonFormField<String>(
+            // ignore: deprecated_member_use
             value: _address,
             decoration: const InputDecoration(labelText: '收货地址或自提点'),
             items: [

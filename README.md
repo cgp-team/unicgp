@@ -35,7 +35,7 @@
 
 ## 技术基线
 
-- Flutter `3.27.4`（Android / iOS）
+- Flutter `3.41.9`（Android / iOS，iOS 15+）
 - Flutter-OH `3.27.4+ohos-1.1.1`
 - HarmonyOS Command Line Tools `26.0.1.450`，目标 SDK 26，最低运行版本 `5.0.5(17)`
 - Riverpod、go_router；版本锁定在 `pubspec.lock`
@@ -55,15 +55,23 @@ tool\flutter.bat oh build hap --debug --target-platform ohos-x64
 
 Git Bash 使用 `bash tool/flutter.sh`，鸿蒙命令使用 `bash tool/flutter.sh oh ...`。Android 的 `pub get` 会移除共享插件清单中的 `ohos` 项，因此鸿蒙打包前应显式执行 `oh pub get`，之后的构建可使用 `--no-pub`。
 
+macOS 的 iOS 模拟器 Debug 构建使用 `bash tool/flutter.sh build ios --simulator --debug`，脚本会优先使用 `/Applications/Xcode.app`；首次构建前需在 Xcode 中接受许可并安装 iOS 模拟器运行时。`tool/prepare_ios_flutter.py` 处理 Flutter 3.41.9 在 Xcode 27.3 下的 `lipo -verify_arch` 多架构调用兼容，启动脚本会自动执行，无需手工修改缓存目录。
+
+iOS 26 及以上使用 SwiftUI 原生 `TabView` 悬浮底栏，由系统提供 Liquid Glass 材质和滚动收起行为；更早系统使用 Flutter Material 底栏，宽屏继续使用导航轨。业务页面仍由同一个 FlutterEngine 和 Flutter 路由管理，原生通道同步四个标签的选中状态与深浅色。
+
 鸿蒙未签名构建会先生成 HAP，再由 Flutter 外层检查签名并退出；未配置签名时以 hvigor 产物为准，无需启用自动签名。新检出环境可复制 `ohos/build-profile.example.json5` 为 `ohos/build-profile.json5`，模板不包含签名，并保留意图注册所需的标准化 URL 配置。物理机需要调试签名时，可只用 DevEco 准备一次材料，随后仍用命令行构建、安装和测试。`ohos/build-profile.json5` 中的本地签名配置不要提交，未配置发布签名。
 
 当前 Flutter-OH 版本在 `useNormalizedOHMUrl` 下需要以命名空间方式导入 `libflutter.so`。`tool/prepare_harmony_native.py` 仅处理该版本归档与已展开依赖中的固定导入语句，`tool/flutter.sh` / `tool/flutter.bat` 的 `oh` 命令会自动执行，无需手工修改缓存目录。该兼容修正已解决 MatePad 上的 Flutter 原生初始化错误。
 
 ## 验证与产物
 
-静态分析和 64 项自动化测试通过，Android debug APK 已构建；除既有首页、商城、下单和司机流程外，已实测资料与头像、修改密码、寄件草稿恢复、二维码、收藏、消息筛选、系统分享、图片预览、司机凭证和演示重置：
+静态分析和 64 项 Flutter 自动化测试、3 项 iOS 原生导航模型测试通过，Android debug APK 已构建；除既有首页、商城、下单和司机流程外，已实测资料与头像、修改密码、寄件草稿恢复、二维码、收藏、消息筛选、系统分享、图片预览、司机凭证和演示重置：
 
 `build/app/outputs/flutter-apk/app-debug.apk`
+
+iOS 已在 Xcode 27.3 和 iPhone 17 Pro（iOS 27.3）模拟器上完成冷启动、客户快捷登录、PHPicker 取消与实图选择、图片回显及系统分享取消验证；原生底栏已验证四标签切换、Flutter 快捷入口反向同步、商城分类状态保留和深浅色切换，产物为：
+
+`build/ios/iphonesimulator/Runner.app`
 
 HarmonyOS SDK 26、ohpm 和 hvigor 已通过 doctor。arm64 与 x64 debug HAP 已构建，Form Kit 配置和三个 `@InsightIntentLink` 注册文件已检查包内内容：
 

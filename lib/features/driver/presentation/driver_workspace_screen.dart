@@ -321,7 +321,6 @@ class _CurrentShiftHero extends ConsumerWidget {
               child: LinearProgressIndicator(
                 value: (status / 2).clamp(0.0, 1.0),
                 semanticsLabel: '班次进度',
-                semanticsValue: '${status * 50}%',
                 minHeight: 6,
                 backgroundColor: colors.primary.withValues(alpha: 0.12),
                 valueColor: AlwaysStoppedAnimation(colors.primary),

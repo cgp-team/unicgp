@@ -121,6 +121,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                 ),
                 const SizedBox(height: 20),
                 DropdownButtonFormField<String>(
+                  // ignore: deprecated_member_use
                   value: address,
                   decoration: const InputDecoration(labelText: '收货地址'),
                   items: [

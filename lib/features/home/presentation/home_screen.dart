@@ -245,7 +245,6 @@ class _ActiveParcelHero extends ConsumerWidget {
             child: LinearProgressIndicator(
               value: order.status / 4,
               semanticsLabel: '包裹运输进度',
-              semanticsValue: '${order.status * 25}%',
               minHeight: 6,
               backgroundColor:
                   Theme.of(context).colorScheme.primary.withValues(alpha: 0.12),

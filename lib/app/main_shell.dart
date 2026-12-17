@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:unicgp/core/platform/harmony_tabs.dart';
+import 'package:unicgp/core/platform/ios_native_tabs.dart';
 import 'package:unicgp/core/widgets/responsive.dart';
 import 'package:unicgp/features/auth/application/auth_controller.dart';
 
@@ -19,11 +20,14 @@ class MainShell extends ConsumerStatefulWidget {
 class _MainShellState extends ConsumerState<MainShell> {
   final Set<int> _promptedTabs = {};
   bool _useNavigationRail = false;
+  bool _useNativeIosTabs = false;
 
   @override
   void initState() {
     super.initState();
     HarmonyTabs.setOnSelected(_onNativeTab);
+    IOSNativeTabs.setOnSelected(_onNativeTab);
+    _prepareNativeTabs();
     _scheduleLoginPrompt();
     WidgetsBinding.instance.addPostFrameCallback((_) => _syncNativeTabs());
   }
@@ -48,6 +52,8 @@ class _MainShellState extends ConsumerState<MainShell> {
   void dispose() {
     HarmonyTabs.clearOnSelected();
     HarmonyTabs.sync(visible: false, index: 0, dark: false);
+    IOSNativeTabs.clearOnSelected();
+    IOSNativeTabs.sync(visible: false, index: 0, dark: false);
     super.dispose();
   }
 
@@ -57,10 +63,22 @@ class _MainShellState extends ConsumerState<MainShell> {
     _scheduleLoginPrompt(index);
   }
 
+  Future<void> _prepareNativeTabs() async {
+    final supported = await IOSNativeTabs.supported();
+    if (!mounted || _useNativeIosTabs == supported) return;
+    setState(() => _useNativeIosTabs = supported);
+    _syncNativeTabs();
+  }
+
   void _syncNativeTabs() {
     if (!mounted) return;
     HarmonyTabs.sync(
       visible: !_useNavigationRail,
+      index: widget.navigationShell.currentIndex,
+      dark: Theme.of(context).brightness == Brightness.dark,
+    );
+    IOSNativeTabs.sync(
+      visible: _useNativeIosTabs && !_useNavigationRail,
       index: widget.navigationShell.currentIndex,
       dark: Theme.of(context).brightness == Brightness.dark,
     );
@@ -210,42 +228,43 @@ class _MainShellState extends ConsumerState<MainShell> {
                   ],
                 )
               : widget.navigationShell,
-          bottomNavigationBar: useRail || Platform.operatingSystem == 'ohos'
-              ? null
-              : NavigationBar(
-                  selectedIndex: widget.navigationShell.currentIndex,
-                  onDestinationSelected: (index) {
-                    widget.navigationShell.goBranch(
-                      index,
-                      initialLocation:
-                          index == widget.navigationShell.currentIndex,
-                    );
-                    _syncNativeTabs();
-                    _scheduleLoginPrompt(index);
-                  },
-                  destinations: const [
-                    NavigationDestination(
-                      icon: Icon(Icons.home_outlined),
-                      selectedIcon: Icon(Icons.home),
-                      label: '首页',
+          bottomNavigationBar:
+              useRail || _useNativeIosTabs || Platform.operatingSystem == 'ohos'
+                  ? null
+                  : NavigationBar(
+                      selectedIndex: widget.navigationShell.currentIndex,
+                      onDestinationSelected: (index) {
+                        widget.navigationShell.goBranch(
+                          index,
+                          initialLocation:
+                              index == widget.navigationShell.currentIndex,
+                        );
+                        _syncNativeTabs();
+                        _scheduleLoginPrompt(index);
+                      },
+                      destinations: const [
+                        NavigationDestination(
+                          icon: Icon(Icons.home_outlined),
+                          selectedIcon: Icon(Icons.home),
+                          label: '首页',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.storefront_outlined),
+                          selectedIcon: Icon(Icons.storefront),
+                          label: '商城',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.local_shipping_outlined),
+                          selectedIcon: Icon(Icons.local_shipping),
+                          label: '包裹',
+                        ),
+                        NavigationDestination(
+                          icon: Icon(Icons.person_outline),
+                          selectedIcon: Icon(Icons.person),
+                          label: '我的',
+                        ),
+                      ],
                     ),
-                    NavigationDestination(
-                      icon: Icon(Icons.storefront_outlined),
-                      selectedIcon: Icon(Icons.storefront),
-                      label: '商城',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.local_shipping_outlined),
-                      selectedIcon: Icon(Icons.local_shipping),
-                      label: '包裹',
-                    ),
-                    NavigationDestination(
-                      icon: Icon(Icons.person_outline),
-                      selectedIcon: Icon(Icons.person),
-                      label: '我的',
-                    ),
-                  ],
-                ),
         );
       },
     );

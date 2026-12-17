@@ -14,7 +14,7 @@ class EvidencePicker {
 
   static const _channel = MethodChannel('com.shanxiang.buspost/evidence');
 
-  bool get supported => !kIsWeb && Platform.isAndroid;
+  bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   Future<String?> pickImage() async {
     if (!supported) return null;

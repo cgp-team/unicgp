@@ -54,7 +54,7 @@
 - 运单实况使用 HMS `Live View Kit` 的创建、更新和结束接口，用户主动开启且任务进行中时才创建；任务结束、角色切换或用户关闭时清理。服务权益、系统开关及设备效果必须单独验收，不把普通通知或应用内卡片视为实况窗。
 - 参考华为官方 [Live View Kit 简介](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/liveview-introduction) 与 [构建本地实况窗](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/liveview-create-locally)：本地更新依赖应用进程，不伪造 Push Kit 远程更新；正式使用前需申请对应场景服务权益。
 - DevEco 只用于一次性调试签名材料准备；构建、安装、启动、截图与操作均可命令行完成。模拟器 `-path` 指向包含实例配置文件的根目录，`-imageRoot` 指向 SDK 根目录。
-- iOS 的 Liquid Glass、实时活动、桌面小组件和 App Intents 需要 macOS/Xcode 与相应系统设备验证，当前不宣称已完成。
+- iOS 26 及以上的原生 `TabView` 悬浮 Liquid Glass 底栏已接入并验证；更早系统保留 Flutter Material 底栏。实时活动、桌面小组件和 App Intents 尚未接入。
 
 ### 本轮 MatePad 实测
 
@@ -127,3 +127,21 @@ Android 使用 `bash tool/flutter.sh build apk --debug --no-pub` 构建。鸿蒙
 - 本轮共 64 项自动化测试通过，静态分析无问题。
 - `Medium_Phone_API_37.0` 实测消息筛选、未读消息进入运单、Android 系统分享面板与正确文字预览；取消分享，未向外部目标发送。图片全屏预览、司机照片选择、装车、妥投取消/确认、交接凭证、客户侧装车照片及完成后隐藏二维码均已走查。
 - Android debug APK、鸿蒙 ARM64 与 x64 debug HAP 构建成功。测试后已重置模拟器演示数据，固定账号仍使用初始密码。MatePad 仍无 HDC 连接，Share Kit 与新版面板未做真机验收。
+
+
+## iOS 原生适配与模拟器验证（2026-12-17）
+
+- Android / iOS 共用 Flutter 升级为 3.41.9，最低 iOS 版本为 15.0，CI 使用同一版本；鸿蒙继续使用 Flutter-OH 3.27.4。
+- iOS 接入 `FlutterSceneDelegate` 和 `FlutterImplicitEngineDelegate`，插件注册与方法通道迁移到 `didInitializeImplicitFlutterEngine`，分享和选图通过插件 registrar 的 `viewController` 展示。
+- 寄件、售后和司机凭证共用 iOS `PHPicker` 图片选择实现，选中文件复制到应用缓存；系统分享使用 `UIActivityViewController`。
+- `tool/prepare_ios_flutter.py` 自动处理 Flutter 3.41.9 在 Xcode 27.3 下的 `lipo -verify_arch` 多架构调用兼容。主题类型和进度条语义适配新版 Flutter，下拉字段保留鸿蒙 3.27 兼容写法。
+- 静态分析无问题，64 项自动化测试通过，iOS 模拟器 Debug 构建成功。
+- iPhone 17 Pro（iOS 27.3）实测冷启动、客户快捷登录、取消选图后重新打开、实际莲蓬图片选择与回显、系统分享面板及取消；未向外部目标发送内容，测试草稿已清除。
+
+## iOS 原生 Liquid Glass 底栏（2026-12-17）
+
+- iOS 26 及以上由 `SceneDelegate` 嵌入 SwiftUI `TabView`，使用系统悬浮材质与 `tabBarMinimizeBehavior(.onScrollDown)`；更早系统使用 Flutter Material 底栏，宽屏继续使用导航轨。
+- 保留同一个 FlutterEngine、FlutterViewController 和 Flutter 路由。`MainShell` 与 `SceneDelegate` 通过 `com.shanxiang.buspost/ios_components` 双向同步标签和深浅色；通道在场景建立后注册，避免启动顺序导致点击丢失。
+- iPhone 17 Pro（iOS 27.3）已实测冷启动、首页/商城/包裹/我的切换、游客提示、Flutter 首页快捷入口反向同步、商城分类状态保留及深浅色切换，测试后已恢复浅色和全部分类。
+- 静态分析无问题，64 项 Flutter 测试与 3 项 iOS 原生导航模型测试通过。
+- 本机目前仅有 iOS 27.3 模拟器运行时，实体 iPhone 13 Pro Max（iOS 18.7.8）尚未重新连接；旧系统 Material 回退与免费签名安装仍需在该设备上验证。

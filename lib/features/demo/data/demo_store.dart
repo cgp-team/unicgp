@@ -692,9 +692,13 @@ class DemoStore extends ChangeNotifier {
     if (productOrders.any((item) => item.orderNo == orderNo)) {
       final order = _order(orderNo);
       if (order.statusName == '待交接') {
-        stationHandover(orderNo, note: evidence?.note ?? '');
+        stationHandover(
+          orderNo,
+          note: evidence?.note ?? '',
+          evidence: evidence,
+        );
       } else if (order.statusName == '运输中') {
-        stationArrive(orderNo);
+        stationArrive(orderNo, evidence: evidence);
       }
       return;
     }
@@ -776,8 +780,11 @@ class DemoStore extends ChangeNotifier {
     final handover = handovers.firstWhere((item) => item.id == id);
     if (handover.status == '已交接') return;
     if (productOrders.any((item) => item.orderNo == handover.orderNo)) {
-      handover.evidence = evidence;
-      stationHandover(handover.orderNo, note: evidence?.note ?? '');
+      stationHandover(
+        handover.orderNo,
+        note: evidence?.note ?? '',
+        evidence: evidence,
+      );
       return;
     }
     handover.status = '已交接';

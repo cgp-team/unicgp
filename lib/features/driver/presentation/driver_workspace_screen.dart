@@ -116,6 +116,11 @@ class _WorkspaceView extends ConsumerWidget {
     final store = ref.watch(demoStoreProvider);
     final tasks =
         store.cargoOrders.where((item) => item.status != 4).take(2).toList();
+    final shoppingTasks = store.productOrders
+        .where(
+          (item) => item.statusName == '待交接' || item.statusName == '运输中',
+        )
+        .toList();
     final shift = workspace.shifts.isEmpty ? null : workspace.shifts.first;
     final colors = Theme.of(context).colorScheme;
     final primary = Column(
@@ -170,6 +175,10 @@ class _WorkspaceView extends ConsumerWidget {
       children: [
         const SectionTitle('待办货物'),
         const SizedBox(height: 12),
+        for (final order in shoppingTasks) ...[
+          _ShoppingActionCard(order: order),
+          const SizedBox(height: 12),
+        ],
         for (final order in tasks) ...[
           _CargoActionCard(order: order),
           const SizedBox(height: 12),
@@ -386,6 +395,63 @@ class _CurrentShiftHero extends ConsumerWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _ShoppingActionCard extends ConsumerWidget {
+  const _ShoppingActionCard({required this.order});
+
+  final ProductOrder order;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final arriving = order.statusName == '运输中';
+    final action = arriving ? '确认到站' : '确认装车';
+    return AppCard(
+      key: ValueKey('shopping-driver-${order.orderNo}'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '购物订单 · ${order.productName}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+              AppStatusChip(order.statusName),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(order.orderNo),
+          Text('${order.pickupStation ?? order.address} · ${order.quantity}件'),
+          const SizedBox(height: 12),
+          _DriverActionButton(
+            icon: arriving
+                ? Icons.location_on_outlined
+                : Icons.inventory_2_outlined,
+            label: action,
+            onAction: () async {
+              final evidence = await showDeliveryProofSheet(
+                context,
+                title: arriving ? '到站确认' : '装车确认',
+                action: action,
+              );
+              if (evidence == null || !context.mounted) return false;
+              ref.read(demoStoreProvider).advanceCargo(
+                    order.orderNo,
+                    evidence: evidence,
+                  );
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(arriving ? '到站已确认' : '装车已确认')),
+              );
+              return true;
+            },
+          ),
+        ],
       ),
     );
   }

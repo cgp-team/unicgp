@@ -227,7 +227,8 @@ void main() {
     expect(order.statusName, '已完成');
     expect(order.pickup?.redeemedAt, isNotNull);
     expect(find.text('订单号或核验码无效、已过期或已使用'), findsNothing);
-    expect(store.productOrders.where((item) => item.statusName == '待自提'), isEmpty);
+    expect(
+        store.productOrders.where((item) => item.statusName == '待自提'), isEmpty);
     expect(tester.takeException(), isNull);
   });
 }

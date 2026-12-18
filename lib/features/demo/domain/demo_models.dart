@@ -42,6 +42,18 @@ class OrderEvidence {
   final String? imagePath;
   final String note;
   final String time;
+
+  Map<String, dynamic> toJson() => {
+        'imagePath': imagePath,
+        'note': note,
+        'time': time,
+      };
+
+  factory OrderEvidence.fromJson(Map<String, dynamic> json) => OrderEvidence(
+        imagePath: json['imagePath']?.toString(),
+        note: json['note']?.toString() ?? '',
+        time: json['time']?.toString() ?? '',
+      );
 }
 
 class CargoOrder {
@@ -123,6 +135,8 @@ class ProductOrder {
     this.refundId,
     this.stockReleased = false,
     this.capacityReserved = false,
+    this.loadingEvidence,
+    this.deliveryEvidence,
   });
 
   final String orderNo;
@@ -152,6 +166,8 @@ class ProductOrder {
   String? refundId;
   bool stockReleased;
   bool capacityReserved;
+  OrderEvidence? loadingEvidence;
+  OrderEvidence? deliveryEvidence;
 
   Map<String, dynamic> toJson() => {
         'orderNo': orderNo,
@@ -185,6 +201,8 @@ class ProductOrder {
         'refundId': refundId,
         'stockReleased': stockReleased,
         'capacityReserved': capacityReserved,
+        'loadingEvidence': loadingEvidence?.toJson(),
+        'deliveryEvidence': deliveryEvidence?.toJson(),
       };
 
   factory ProductOrder.fromJson(Map<String, dynamic> json) => ProductOrder(
@@ -243,6 +261,16 @@ class ProductOrder {
         refundId: json['refundId']?.toString(),
         stockReleased: json['stockReleased'] == true,
         capacityReserved: json['capacityReserved'] == true,
+        loadingEvidence: json['loadingEvidence'] == null
+            ? null
+            : OrderEvidence.fromJson(
+                Map<String, dynamic>.from(json['loadingEvidence'] as Map),
+              ),
+        deliveryEvidence: json['deliveryEvidence'] == null
+            ? null
+            : OrderEvidence.fromJson(
+                Map<String, dynamic>.from(json['deliveryEvidence'] as Map),
+              ),
       );
 }
 
@@ -380,4 +408,28 @@ class DriverHandover {
   final String nextVehicle;
   String status;
   OrderEvidence? evidence;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'orderNo': orderNo,
+        'cargoName': cargoName,
+        'station': station,
+        'nextVehicle': nextVehicle,
+        'status': status,
+        'evidence': evidence?.toJson(),
+      };
+
+  factory DriverHandover.fromJson(Map<String, dynamic> json) => DriverHandover(
+        (json['id'] as num? ?? 0).toInt(),
+        json['orderNo']?.toString() ?? '',
+        json['cargoName']?.toString() ?? '',
+        json['station']?.toString() ?? '',
+        json['nextVehicle']?.toString() ?? '',
+        json['status']?.toString() ?? '待交接',
+        evidence: json['evidence'] == null
+            ? null
+            : OrderEvidence.fromJson(
+                Map<String, dynamic>.from(json['evidence'] as Map),
+              ),
+      );
 }

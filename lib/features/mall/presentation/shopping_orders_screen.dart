@@ -9,6 +9,7 @@ import 'package:unicgp/core/widgets/responsive.dart';
 import 'package:unicgp/core/widgets/tracking_timeline.dart';
 import 'package:unicgp/features/commerce/domain/commerce_models.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
+import 'package:unicgp/features/driver/presentation/order_evidence_card.dart';
 import 'package:unicgp/features/mall/presentation/product_image.dart';
 import 'package:unicgp/features/parcel/presentation/pickup_code.dart';
 
@@ -234,6 +235,22 @@ class ShoppingOrderDetailScreen extends ConsumerWidget {
           Text('配送进度', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 16),
           TrackingTimeline(events: order.timeline),
+          if (order.loadingEvidence != null) ...[
+            const SizedBox(height: 16),
+            OrderEvidenceCard(
+              title: '装车凭证',
+              evidence: order.loadingEvidence!,
+              heroTag: 'shopping-loading-${order.orderNo}',
+            ),
+          ],
+          if (order.deliveryEvidence != null) ...[
+            const SizedBox(height: 12),
+            OrderEvidenceCard(
+              title: '到站凭证',
+              evidence: order.deliveryEvidence!,
+              heroTag: 'shopping-arrival-${order.orderNo}',
+            ),
+          ],
           if (order.statusName == '待自提' && order.pickup != null) ...[
             const SizedBox(height: 24),
             PickupCode(code: order.pickup!.code, orderNo: order.orderNo),

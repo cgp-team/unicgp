@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unicgp/features/assistant/data/evidence_picker.dart';
+import 'package:unicgp/features/demo/data/demo_storage.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
 import 'package:unicgp/features/demo/domain/demo_models.dart';
 import 'package:unicgp/features/driver/presentation/delivery_proof_sheet.dart';
 import 'package:unicgp/features/driver/presentation/driver_tools_screens.dart';
 import 'package:unicgp/features/driver/presentation/driver_workspace_screen.dart';
+import 'package:unicgp/features/mall/presentation/shopping_orders_screen.dart';
 import 'package:unicgp/features/parcel/presentation/parcel_screen.dart';
 import 'package:unicgp/features/parcel/presentation/pickup_code.dart';
 
@@ -149,6 +151,120 @@ void main() {
     expect(find.text('交接凭证'), findsOneWidget);
     store.completeHandover(store.handovers.first.id);
     expect(store.handovers.first.evidence?.note, '包装与数量均已交接');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('shopping driver evidence and handovers survive restore', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final storage = MemoryDemoStorage();
+    final store = DemoStore(
+      storage: storage,
+      clock: () => DateTime(2026, 12, 18, 9),
+    );
+    store.addToCart(
+      store.products.singleWhere((item) => item.id == 13),
+      variantId: 'v13-500',
+      quantity: 2,
+    );
+    final order = store.checkoutCart(pickupStation: '南坪自提点');
+    store.payProductOrder(order.orderNo);
+    final suborder = order.farmerSuborders.single;
+    store.farmerOrderAction(
+      farmerId: 3,
+      orderNo: order.orderNo,
+      suborderId: suborder.id,
+      action: 'accept',
+    );
+    store.farmerOrderAction(
+      farmerId: 3,
+      orderNo: order.orderNo,
+      suborderId: suborder.id,
+      action: 'ready',
+    );
+    final handover = store.handovers.singleWhere(
+      (item) => item.orderNo == order.orderNo,
+    );
+
+    await tester.pumpWidget(
+      host(
+        const DriverWorkspaceScreen(),
+        overrides: [demoStoreProvider.overrideWith((ref) => store)],
+      ),
+    );
+    await tester.pumpAndSettle();
+    final card = find.byKey(ValueKey('shopping-driver-${order.orderNo}'));
+    expect(find.text(order.orderNo), findsOneWidget);
+
+    final loadingButton = find.descendant(
+      of: card,
+      matching: find.text('确认装车'),
+    );
+    await tester.ensureVisible(loadingButton);
+    await tester.tap(loadingButton);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '购物商品已核对装车');
+    await tester.tap(find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('确认装车'),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(order.statusName, '运输中');
+    expect(order.loadingEvidence?.note, '购物商品已核对装车');
+    expect(handover.status, '已交接');
+    expect(handover.evidence?.note, '购物商品已核对装车');
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pumpAndSettle();
+
+    final arrivalButton = find.descendant(
+      of: card,
+      matching: find.text('确认到站'),
+    );
+    await tester.ensureVisible(arrivalButton);
+    await tester.tap(arrivalButton);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '到站数量已核对');
+    await tester.tap(find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('确认到站'),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(order.statusName, '待自提');
+    expect(order.deliveryEvidence?.note, '到站数量已核对');
+    await store.persisted;
+
+    final restored = DemoStore(
+      storage: storage,
+      clock: () => DateTime(2026, 12, 18, 9),
+    );
+    await restored.restored;
+    final restoredOrder = restored.productOrders.singleWhere(
+      (item) => item.orderNo == order.orderNo,
+    );
+    final restoredHandover = restored.handovers.singleWhere(
+      (item) => item.orderNo == order.orderNo,
+    );
+    expect(restoredOrder.loadingEvidence?.note, '购物商品已核对装车');
+    expect(restoredOrder.deliveryEvidence?.note, '到站数量已核对');
+    expect(restoredHandover.status, '已交接');
+    expect(restoredHandover.evidence?.note, '购物商品已核对装车');
+
+    await tester.pumpWidget(
+      host(
+        ShoppingOrderDetailScreen(orderNo: order.orderNo),
+        overrides: [demoStoreProvider.overrideWith((ref) => restored)],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('装车凭证'), 200);
+    expect(find.text('购物商品已核对装车'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('到站凭证'), 200);
+    expect(find.text('到站数量已核对'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

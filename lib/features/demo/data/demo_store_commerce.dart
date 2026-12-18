@@ -656,30 +656,43 @@ extension DemoStoreCommerce on DemoStore {
         '${order.productName} · ${order.quantity}件',
         order.pickupStation ?? order.address,
         '客货邮班次（演示）',
-        '待交接',
+        order.statusName == '待交接' ? '待交接' : '已交接',
+        evidence: order.loadingEvidence,
       ),
     );
   }
 
-  bool stationHandover(String orderNo, {String note = ''}) {
+  bool stationHandover(
+    String orderNo, {
+    String note = '',
+    OrderEvidence? evidence,
+  }) {
     final order = _order(orderNo);
     if (order.statusName != '待交接') return false;
+    order.loadingEvidence = evidence ?? order.loadingEvidence;
+    final description = note.isNotEmpty
+        ? note
+        : order.loadingEvidence?.note.isNotEmpty == true
+            ? '商品已交由班车承运 · ${order.loadingEvidence!.note}'
+            : '商品已交由班车承运';
     order.statusName = '运输中';
     order.timeline.insert(
       0,
-      TrackingEvent('刚刚', '站点交接完成', note.isEmpty ? '商品已交由班车承运' : note),
+      TrackingEvent('刚刚', '站点交接完成', description),
     );
     for (final handover in handovers.where((item) => item.orderNo == orderNo)) {
       handover.status = '已交接';
+      handover.evidence = order.loadingEvidence ?? handover.evidence;
     }
     _notice('商品已交接', '$orderNo已交由班车承运。', orderNo);
     _commitCommerce();
     return true;
   }
 
-  bool stationArrive(String orderNo) {
+  bool stationArrive(String orderNo, {OrderEvidence? evidence}) {
     final order = _order(orderNo);
     if (order.statusName != '运输中') return false;
+    order.deliveryEvidence = evidence ?? order.deliveryEvidence;
     final code = _nextPickupCode();
     final hours = order.items.fold(
       48,
@@ -692,7 +705,13 @@ extension DemoStoreCommerce on DemoStore {
     order.statusName = '待自提';
     order.timeline.insert(
       0,
-      const TrackingEvent('刚刚', '商品已到站', '请买家在取货期限内凭核验码自提'),
+      TrackingEvent(
+        '刚刚',
+        '商品已到站',
+        order.deliveryEvidence?.note.isNotEmpty == true
+            ? '请买家在取货期限内凭核验码自提 · ${order.deliveryEvidence!.note}'
+            : '请买家在取货期限内凭核验码自提',
+      ),
     );
     _notice(
       '商品已到站，请自提',
@@ -914,6 +933,7 @@ extension DemoStoreCommerce on DemoStore {
         'routes': [for (final route in deliveryRoutes) route.toJson()],
         'cart': [for (final item in cart) item.toJson()],
         'orders': [for (final order in productOrders) order.toJson()],
+        'handovers': [for (final handover in handovers) handover.toJson()],
         'refunds': [for (final refund in refundRequests) refund.toJson()],
         'afterSales': [for (final request in afterSales) request.toJson()],
         'notifications': [for (final notice in notifications) notice.toJson()],
@@ -942,6 +962,19 @@ extension DemoStoreCommerce on DemoStore {
     ];
     for (final order in productOrders) {
       _normalizeOrder(order);
+    }
+    if (snapshot['handovers'] is List) {
+      handovers
+        ..clear()
+        ..addAll([
+          for (final item in snapshot['handovers'] as List)
+            DriverHandover.fromJson(Map<String, dynamic>.from(item as Map)),
+        ]);
+    }
+    for (final order in productOrders.where(
+      (item) => item.statusName == '待交接' || item.statusName == '运输中',
+    )) {
+      _ensureHandover(order);
     }
     refundRequests
       ..clear()

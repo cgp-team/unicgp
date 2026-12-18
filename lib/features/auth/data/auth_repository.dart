@@ -6,6 +6,9 @@ import 'package:unicgp/features/demo/data/demo_store.dart';
 abstract final class DemoAccounts {
   static const customerMobile = '13800138000';
   static const driverMobile = '13900139000';
+  static const farmerMobile = '13700137000';
+  static const stationMobile = '13600136000';
+  static const partnerMobile = '13500135000';
   static const password = '123456';
   static const smsCode = '123456';
 }
@@ -46,17 +49,32 @@ class AuthRepository {
 
   bool _isDemoMobile(String mobile) {
     return mobile == DemoAccounts.customerMobile ||
-        mobile == DemoAccounts.driverMobile;
+        mobile == DemoAccounts.driverMobile ||
+        mobile == DemoAccounts.farmerMobile ||
+        mobile == DemoAccounts.stationMobile ||
+        mobile == DemoAccounts.partnerMobile;
   }
 
   AuthSession _session(String mobile) {
-    final isDriver = mobile == DemoAccounts.driverMobile;
+    final role = switch (mobile) {
+      DemoAccounts.driverMobile => AppRole.driver,
+      DemoAccounts.farmerMobile || DemoAccounts.partnerMobile => AppRole.farmer,
+      DemoAccounts.stationMobile => AppRole.station,
+      _ => AppRole.customer,
+    };
+    final userId = switch (mobile) {
+      DemoAccounts.driverMobile => 2,
+      DemoAccounts.farmerMobile => 3,
+      DemoAccounts.stationMobile => 4,
+      DemoAccounts.partnerMobile => 5,
+      _ => 1,
+    };
     return AuthSession(
-      userId: isDriver ? 2 : 1,
-      accessToken: isDriver ? 'driver-session' : 'customer-session',
-      refreshToken: isDriver ? 'driver-refresh' : 'customer-refresh',
+      userId: userId,
+      accessToken: '${role.name}-session-$userId',
+      refreshToken: '${role.name}-refresh-$userId',
       expiresAt: DateTime(2099),
-      role: isDriver ? AppRole.driver : AppRole.customer,
+      role: role,
     );
   }
 }

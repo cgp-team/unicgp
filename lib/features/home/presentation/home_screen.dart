@@ -178,8 +178,9 @@ class _HomeHeader extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('掌上客货邮', style: Theme.of(context).textTheme.titleLarge),
-              Text('客货邮协同服务', style: Theme.of(context).textTheme.bodySmall),
+              Text('乡邮智联', style: Theme.of(context).textTheme.titleLarge),
+              Text('农产品 · 班次 · 自提',
+                  style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
         ),
@@ -208,16 +209,42 @@ class _ActiveParcelHero extends ConsumerWidget {
         auth.session?.role != AppRole.customer) {
       return const AppHero(
         emphasized: false,
-        title: '想去哪里，做什么？',
-        subtitle: '寄货、查件、购物和公交，点一下就开始',
+        title: '本地鲜货，按班次自提',
+        subtitle: '选商品、看班次，知道何时何地取货',
+      );
+    }
+    final shopping = store.productOrders
+        .where(
+          (order) => order.status != 2 && order.status != 3,
+        )
+        .toList();
+    if (shopping.isNotEmpty) {
+      final order = shopping.first;
+      return AppHero(
+        emphasized: false,
+        leading: AppStatusChip(
+          order.statusName,
+          icon: Icons.shopping_bag_outlined,
+        ),
+        title: order.productName,
+        subtitle:
+            '${order.statusName} · ${order.pickupStation ?? order.address}',
+        bottom: Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => context.push('/shopping-order/${order.orderNo}'),
+            icon: const Icon(Icons.arrow_forward),
+            label: const Text('查看订单与自提'),
+          ),
+        ),
       );
     }
     final active = store.cargoOrders.where((item) => item.status != 4).toList();
     if (active.isEmpty) {
       return const AppHero(
         emphasized: false,
-        title: '今天想寄点什么？',
-        subtitle: '从附近站点发出，进度随时可查',
+        title: '今天想买什么？',
+        subtitle: '从附近农户选购，查看班次和自提点',
       );
     }
     final order = active.first;
@@ -297,16 +324,6 @@ class _QuickServices extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    void openSend() {
-      final signedIn =
-          ref.read(authControllerProvider).status == AuthStatus.authenticated;
-      if (signedIn) {
-        context.push('/send');
-      } else {
-        context.push('/login?from=%2Fsend', extra: true);
-      }
-    }
-
     return Row(
       children: [
         _ServiceButton(
@@ -315,19 +332,19 @@ class _QuickServices extends ConsumerWidget {
           onTap: () => context.go('/mall'),
         ),
         _ServiceButton(
-          icon: Icons.inventory_2_outlined,
-          label: '寄货',
-          onTap: openSend,
+          icon: Icons.shopping_cart_outlined,
+          label: '购物车',
+          onTap: () => context.push('/cart'),
         ),
         _ServiceButton(
-          icon: Icons.local_shipping_outlined,
-          label: '查包裹',
+          icon: Icons.receipt_long_outlined,
+          label: '订单',
           onTap: () => context.go('/parcel'),
         ),
         _ServiceButton(
-          icon: Icons.directions_bus_outlined,
-          label: '公交',
-          onTap: () => context.push('/bus'),
+          icon: Icons.auto_awesome,
+          label: 'AI导购',
+          onTap: () => showSmartGuide(context),
         ),
       ],
     );

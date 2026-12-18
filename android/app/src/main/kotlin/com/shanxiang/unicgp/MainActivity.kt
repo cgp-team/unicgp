@@ -67,7 +67,7 @@ class MainActivity : FlutterActivity() {
                     putExtra(Intent.EXTRA_TEXT, text)
                 }
                 try {
-                    startActivity(Intent.createChooser(sendIntent, "分享掌上客货邮"))
+                    startActivity(Intent.createChooser(sendIntent, "分享乡邮智联"))
                     result.success(true)
                 } catch (_: ActivityNotFoundException) {
                     result.error("unavailable", "No share target is available", null)

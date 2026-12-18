@@ -3,14 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:unicgp/core/session/auth_session.dart';
-import 'package:unicgp/features/assistant/presentation/checkout_assistant.dart';
-import 'package:unicgp/features/assistant/presentation/smart_guide_sheet.dart';
-import 'package:unicgp/core/theme/app_theme.dart';
 import 'package:unicgp/core/platform/system_share.dart';
+import 'package:unicgp/core/theme/app_theme.dart';
 import 'package:unicgp/core/widgets/app_components.dart';
 import 'package:unicgp/core/widgets/image_preview.dart';
 import 'package:unicgp/core/widgets/responsive.dart';
+import 'package:unicgp/features/assistant/presentation/smart_guide_sheet.dart';
+import 'package:unicgp/features/assistant/presentation/traceability_card.dart';
 import 'package:unicgp/features/auth/application/auth_controller.dart';
+import 'package:unicgp/features/commerce/domain/commerce_models.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
 import 'package:unicgp/features/mall/domain/product.dart';
 import 'package:unicgp/features/mall/presentation/product_image.dart';
@@ -32,151 +33,66 @@ class ProductDetailScreen extends ConsumerStatefulWidget {
 
 class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
   late int _quantity;
+  late String _variantId;
 
   @override
   void initState() {
     super.initState();
-    _quantity = widget.initialQuantity;
+    final product = ref
+        .read(demoStoreProvider)
+        .products
+        .where((item) => item.id == widget.productId)
+        .firstOrNull;
+    final variant = product?.availableVariants.firstOrNull;
+    _variantId = variant?.id ?? 'default';
+    _quantity = variant != null &&
+            variant.stock > 0 &&
+            widget.initialQuantity > variant.stock
+        ? variant.stock
+        : widget.initialQuantity;
   }
 
-  void _buy(Product product) {
-    final auth = ref.read(authControllerProvider);
-    if (auth.status != AuthStatus.authenticated) {
-      context.push(
-        '/login?from=${Uri.encodeComponent('/product/${product.id}')}',
-        extra: _quantity,
-      );
-      return;
-    }
-    if (auth.session?.role != AppRole.customer) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('购买商品需要客户账号'),
-          action: SnackBarAction(
-            label: '切换',
-            onPressed: () => context.push(
-              '/login?from=${Uri.encodeComponent('/product/${product.id}')}',
-              extra: _quantity,
+  void _addToCart(Product product, {required bool checkout}) {
+    final store = ref.read(demoStoreProvider);
+    final variant =
+        product.variantById(_variantId) ?? product.availableVariants.first;
+    try {
+      store.addToCart(product, variantId: variant.id, quantity: _quantity);
+      if (!checkout) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${product.name}已加入购物车'),
+            action: SnackBarAction(
+              label: '查看',
+              onPressed: () => context.push('/cart'),
             ),
           ),
-        ),
+        );
+        return;
+      }
+      final auth = ref.read(authControllerProvider);
+      if (auth.status == AuthStatus.authenticated &&
+          auth.session?.role == AppRole.customer) {
+        context.push('/checkout');
+      } else {
+        context.push('/login?from=%2Fcheckout', extra: true);
+      }
+    } on StateError catch (error) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message.toString())),
       );
-      return;
     }
-    final store = ref.read(demoStoreProvider);
-    var submitting = false;
-    var address =
-        store.addresses.firstWhere((item) => item.isDefault).fullAddress;
+  }
+
+  void _showTraceability(Product product) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       showDragHandle: true,
-      constraints: const BoxConstraints(maxWidth: 640),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            0,
-            24,
-            MediaQuery.viewInsetsOf(context).bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('确认订单', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 16),
-                CheckoutAssistant(
-                  fresh: RegExp('蔬菜|脆李|莲蓬').hasMatch(product.name),
-                  route: store.routeFor(product),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: ProductImage(
-                        image: product.image,
-                        height: 72,
-                        width: 72,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            product.name,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          Text(
-                            '$_quantity 件 · ¥${((product.price ?? 0) * _quantity).toStringAsFixed(2)}',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                DropdownButtonFormField<String>(
-                  // ignore: deprecated_member_use
-                  value: address,
-                  decoration: const InputDecoration(labelText: '收货地址'),
-                  items: [
-                    for (final item in store.addresses)
-                      DropdownMenuItem(
-                        value: item.fullAddress,
-                        child: Text(item.fullAddress),
-                      ),
-                  ],
-                  onChanged: (value) =>
-                      setSheetState(() => address = value ?? address),
-                ),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed: submitting
-                      ? null
-                      : () {
-                          setSheetState(() => submitting = true);
-                          try {
-                            final order = store.placeProductOrder(
-                              product,
-                              _quantity,
-                              address,
-                            );
-                            Navigator.of(sheetContext).pop();
-                            ScaffoldMessenger.of(this.context).showSnackBar(
-                              const SnackBar(
-                                content: Row(
-                                  children: [
-                                    Icon(Icons.check_circle_outline),
-                                    SizedBox(width: 8),
-                                    Text('订单已提交'),
-                                  ],
-                                ),
-                              ),
-                            );
-                            this
-                                .context
-                                .push('/shopping-order/${order.orderNo}');
-                          } on StateError {
-                            setSheetState(() => submitting = false);
-                            ScaffoldMessenger.of(this.context).showSnackBar(
-                              const SnackBar(
-                                content: Text('库存或购买数量已变化，请调整后重试'),
-                              ),
-                            );
-                          }
-                        },
-                  icon: const Icon(Icons.check),
-                  label: const Text('提交订单'),
-                ),
-              ],
-            ),
-          ),
-        ),
+      builder: (_) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        child: TraceabilityCard(product: product),
       ),
     );
   }
@@ -192,26 +108,25 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
       );
     }
     final product = matches.first;
+    final variant =
+        product.variantById(_variantId) ?? product.availableVariants.first;
     final favorite = store.favoriteProductIds.contains(product.id);
     final colors = Theme.of(context).colorScheme;
     final wide = AppBreakpoints.isWide(context);
     final gallery = _ProductGallery(product: product, wide: wide);
     final details = _ProductDetails(
       product: product,
+      variant: variant,
       quantity: _quantity,
+      onVariantChanged: (value) => setState(() {
+        _variantId = value;
+        _quantity = 1;
+      }),
       onDecrease: _quantity > 1 ? () => setState(() => _quantity--) : null,
-      onIncrease: _quantity < (product.stock ?? 1)
-          ? () => setState(() => _quantity++)
-          : null,
+      onIncrease:
+          _quantity < variant.stock ? () => setState(() => _quantity++) : null,
     );
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'assistant-product-${product.id}',
-        tooltip: '商品助手',
-        onPressed: () => showSmartGuide(context, product: product),
-        icon: const Icon(Icons.auto_awesome),
-        label: const Text('问商品'),
-      ),
       extendBodyBehindAppBar: !wide,
       appBar: AppBar(
         backgroundColor: wide ? null : Colors.transparent,
@@ -233,10 +148,15 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
               ),
         title: wide ? const Text('商品详情') : null,
         actions: [
+          IconButton(
+            tooltip: '查看溯源',
+            onPressed: () => _showTraceability(product),
+            icon: const Icon(Icons.verified_outlined),
+          ),
           ShareTextButton(
-            text: '掌上客货邮 · ${product.name}\n'
+            text: '乡邮智联 · ${product.name}\n'
                 '${product.fromVillage ?? '产地待确认'} · '
-                '¥${product.price?.toStringAsFixed(2) ?? '--'} / ${product.unit ?? '件'}',
+                '¥${variant.price.toStringAsFixed(2)} / ${variant.unit}',
           ),
           IconButton(
             tooltip: favorite ? '取消收藏' : '收藏',
@@ -281,7 +201,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
           alignment: Alignment.centerRight,
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: wide ? 440 : 560),
+            constraints: BoxConstraints(maxWidth: wide ? 560 : 640),
             child: Row(
               children: [
                 Expanded(
@@ -289,12 +209,10 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text('合计',
+                          style: Theme.of(context).textTheme.labelMedium),
                       Text(
-                        '合计',
-                        style: Theme.of(context).textTheme.labelMedium,
-                      ),
-                      Text(
-                        '¥${((product.price ?? 0) * _quantity).toStringAsFixed(2)}',
+                        '¥${(variant.price * _quantity).toStringAsFixed(2)}',
                         style: Theme.of(context)
                             .textTheme
                             .titleLarge
@@ -303,12 +221,21 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     ],
                   ),
                 ),
+                IconButton.filledTonal(
+                  tooltip: '加入购物车',
+                  onPressed: variant.stock > 0
+                      ? () => _addToCart(product, checkout: false)
+                      : null,
+                  icon: const Icon(Icons.shopping_cart_outlined),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton.icon(
-                    onPressed:
-                        (product.stock ?? 0) > 0 ? () => _buy(product) : null,
-                    icon: const Icon(Icons.shopping_bag_outlined),
-                    label: const Text('立即购买'),
+                    onPressed: variant.stock > 0
+                        ? () => _addToCart(product, checkout: true)
+                        : null,
+                    icon: const Icon(Icons.playlist_add_check),
+                    label: const Text('去结算'),
                   ),
                 ),
               ],
@@ -360,11 +287,8 @@ class _ProductGallery extends StatelessWidget {
                   color: Colors.black.withValues(alpha: 0.48),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: const Icon(
-                  Icons.zoom_out_map,
-                  color: Colors.white,
-                  size: 22,
-                ),
+                child: const Icon(Icons.zoom_out_map,
+                    color: Colors.white, size: 22),
               ),
             ),
           ],
@@ -379,13 +303,17 @@ class _ProductGallery extends StatelessWidget {
 class _ProductDetails extends StatelessWidget {
   const _ProductDetails({
     required this.product,
+    required this.variant,
     required this.quantity,
+    required this.onVariantChanged,
     required this.onDecrease,
     required this.onIncrease,
   });
 
   final Product product;
+  final ProductVariant variant;
   final int quantity;
+  final ValueChanged<String> onVariantChanged;
   final VoidCallback? onDecrease;
   final VoidCallback? onIncrease;
 
@@ -405,11 +333,8 @@ class _ProductDetails extends StatelessWidget {
           const SizedBox(height: 10),
           Row(
             children: [
-              Icon(
-                Icons.location_on_outlined,
-                size: 18,
-                color: colors.onSurfaceVariant,
-              ),
+              Icon(Icons.location_on_outlined,
+                  size: 18, color: colors.onSurfaceVariant),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
@@ -421,7 +346,7 @@ class _ProductDetails extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           Text(
-            '¥${product.price?.toStringAsFixed(2) ?? '--'} / ${product.unit ?? '件'}',
+            '¥${variant.price.toStringAsFixed(2)} / ${variant.unit}',
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   color: colors.primary,
                 ),
@@ -432,20 +357,38 @@ class _ProductDetails extends StatelessWidget {
             runSpacing: 12,
             children: [
               _ProductService(Icons.home_outlined, '产地直发'),
-              _ProductService(Icons.directions_bus_outlined, '班车载运'),
-              _ProductService(Icons.check_circle_outline, '新鲜到家'),
+              _ProductService(Icons.directions_bus_outlined, '班次可达'),
+              _ProductService(Icons.inventory_2_outlined, '批次可查'),
             ],
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 20),
           const Divider(),
           const SizedBox(height: 12),
           Text('商品介绍', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
-          Text(
-            product.description ?? '',
-            style: Theme.of(context).textTheme.bodyLarge,
+          Text(product.description ?? '',
+              style: Theme.of(context).textTheme.bodyLarge),
+          const SizedBox(height: 20),
+          Text('商品规格', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          DropdownButton<String>(
+            value: variant.id,
+            isExpanded: true,
+            items: [
+              for (final option in product.availableVariants)
+                DropdownMenuItem(
+                  value: option.id,
+                  child: Text(
+                      '${option.label} · ¥${option.price.toStringAsFixed(2)}'),
+                ),
+            ],
+            onChanged: (value) {
+              if (value != null) onVariantChanged(value);
+            },
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 8),
+          Text('批次 ${variant.batchId} · 库存 ${variant.stock} ${variant.unit}'),
+          const SizedBox(height: 16),
           Row(
             children: [
               Text('购买数量', style: Theme.of(context).textTheme.titleMedium),
@@ -469,10 +412,41 @@ class _ProductDetails extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 4),
           Text(
-            '库存 ${product.stock ?? '--'} 件',
-            style: TextStyle(color: colors.onSurfaceVariant),
+            '演示商品与班次，实际供货以农户确认为准。',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            leading: const Icon(Icons.help_outline),
+            title: const Text('常见问题'),
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('什么时候采摘？'),
+                subtitle: Text(product.harvestInfo ?? '由农户接单后确认采摘与备货时间。'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('如何保存和取货？'),
+                subtitle: Text(
+                    '本站演示取货期限为到站后${product.pickupHours}小时，具体保存方式以商品批次说明为准。'),
+              ),
+              const ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('能否承诺无农药或坏果包赔？'),
+                subtitle: Text('没有检测记录或明确售后规则时不作承诺，请以溯源与售后信息为准。'),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => showSmartGuide(context),
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('打开统一导购'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

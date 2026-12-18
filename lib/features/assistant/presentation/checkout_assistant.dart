@@ -1,27 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:unicgp/features/demo/domain/demo_models.dart';
+import 'package:unicgp/features/commerce/domain/commerce_models.dart';
 
 class CheckoutAssistant extends StatelessWidget {
-  const CheckoutAssistant({
-    super.key,
-    this.itemCount = 1,
-    this.fresh = true,
-    this.now,
-    this.route,
-  });
+  const CheckoutAssistant({super.key, required this.quote});
 
-  final int itemCount;
-  final bool fresh;
-  final DateTime? now;
-  final DeliveryRoute? route;
+  final CommerceQuote quote;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final time = now ?? DateTime.now();
-    final cutoff = route?.cutoffTime ?? '11:00';
-    final cutoffPassed = _afterCutoff(time, cutoff);
-    final fee = route?.fee ?? 3;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -33,36 +20,48 @@ class CheckoutAssistant extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.auto_awesome, size: 20, color: colors.primary),
+              Icon(Icons.route, size: 20, color: colors.primary),
               const SizedBox(width: 8),
-              Text('配送助手', style: Theme.of(context).textTheme.titleSmall),
+              Text('配送信息', style: Theme.of(context).textTheme.titleSmall),
+              const Spacer(),
+              const Text('规则核验'),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            cutoffPassed
-                ? '该线路今日$cutoff已停止接单，订单将顺延至明日班次。'
-                : '该线路今日$cutoff停止接单，超时订单顺延至明日班次。',
-          ),
-          if (fresh) ...[
-            const SizedBox(height: 6),
-            const Text('叶菜等生鲜到货后建议24小时内取货。'),
+          const SizedBox(height: 12),
+          for (final shipment in quote.shipments) ...[
+            Text('${shipment.route.origin} → ${shipment.route.destination}'),
+            const SizedBox(height: 4),
+            Text(
+              '${_date(shipment.serviceDate)} · ${_time(shipment.cutoff)}截单 · '
+              '预计${_time(shipment.arrival)}到站',
+            ),
+            Text(
+                '${shipment.itemCount}件 · 运费¥${shipment.fee.toStringAsFixed(2)}'),
+            if (shipment.route.dataMode == 'demo')
+              Text('演示班次', style: Theme.of(context).textTheme.labelSmall),
+            const SizedBox(height: 10),
           ],
-          const SizedBox(height: 6),
-          Text(
-            itemCount > 1
-                ? '已为你合并配载$itemCount款商品，运费${fee.toStringAsFixed(0)}元。'
-                : '再加2件同线路商品，可合并配载，节省运费。',
-          ),
+          Text('取货期限：到站后${quote.pickupHours}小时内，具体以商品批次为准。'),
+          for (final warning in quote.warnings) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Icons.schedule, size: 18, color: colors.error),
+                const SizedBox(width: 6),
+                Expanded(child: Text(warning)),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-bool _afterCutoff(DateTime time, String cutoff) {
-  final parts = cutoff.split(':');
-  final hour = int.tryParse(parts.first) ?? 11;
-  final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
-  return time.hour * 60 + time.minute >= hour * 60 + minute;
+String _date(String value) {
+  final date = DateTime.tryParse(value);
+  return date == null ? value : '${date.month}月${date.day}日';
 }
+
+String _time(DateTime value) =>
+    '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';

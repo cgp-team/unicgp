@@ -1,9 +1,26 @@
+import 'package:unicgp/features/commerce/domain/commerce_models.dart';
+
+export 'package:unicgp/features/commerce/domain/commerce_models.dart'
+    show DeliveryRoute;
+
 class TrackingEvent {
   const TrackingEvent(this.time, this.title, this.description);
 
   final String time;
   final String title;
   final String description;
+
+  Map<String, dynamic> toJson() => {
+        'time': time,
+        'title': title,
+        'description': description,
+      };
+
+  factory TrackingEvent.fromJson(Map<String, dynamic> json) => TrackingEvent(
+        json['time']?.toString() ?? '',
+        json['title']?.toString() ?? '',
+        json['description']?.toString() ?? '',
+      );
 }
 
 class TransportLeg {
@@ -94,6 +111,18 @@ class ProductOrder {
     this.bundleProductIds = const [],
     this.bundleQuantities = const {},
     this.afterSalesStatus,
+    this.items = const [],
+    this.farmerSuborders = const [],
+    this.paymentStatus = '演示支付',
+    this.routeId,
+    this.serviceDate,
+    this.pickupStation,
+    this.pickup,
+    this.shipments = const [],
+    this.reservationExpiresAt,
+    this.refundId,
+    this.stockReleased = false,
+    this.capacityReserved = false,
   });
 
   final String orderNo;
@@ -111,24 +140,155 @@ class ProductOrder {
   final List<int> bundleProductIds;
   final Map<int, int> bundleQuantities;
   String? afterSalesStatus;
+  List<PurchaseItem> items;
+  List<FarmerSubOrder> farmerSuborders;
+  String paymentStatus;
+  String? routeId;
+  String? serviceDate;
+  String? pickupStation;
+  PickupCredential? pickup;
+  final List<ShipmentQuote> shipments;
+  DateTime? reservationExpiresAt;
+  String? refundId;
+  bool stockReleased;
+  bool capacityReserved;
+
+  Map<String, dynamic> toJson() => {
+        'orderNo': orderNo,
+        'productId': productId,
+        'productName': productName,
+        'image': image,
+        'quantity': quantity,
+        'amount': amount,
+        'address': address,
+        'status': status,
+        'statusName': statusName,
+        'timeline': [for (final event in timeline) event.toJson()],
+        'bundleItems': bundleItems,
+        'shippingFee': shippingFee,
+        'bundleProductIds': bundleProductIds,
+        'bundleQuantities': bundleQuantities.map(
+          (key, value) => MapEntry(key.toString(), value),
+        ),
+        'afterSalesStatus': afterSalesStatus,
+        'items': [for (final item in items) item.toJson()],
+        'farmerSuborders': [
+          for (final order in farmerSuborders) order.toJson()
+        ],
+        'paymentStatus': paymentStatus,
+        'routeId': routeId,
+        'serviceDate': serviceDate,
+        'pickupStation': pickupStation,
+        'pickup': pickup?.toJson(),
+        'shipments': [for (final shipment in shipments) shipment.toJson()],
+        'reservationExpiresAt': reservationExpiresAt?.toIso8601String(),
+        'refundId': refundId,
+        'stockReleased': stockReleased,
+        'capacityReserved': capacityReserved,
+      };
+
+  factory ProductOrder.fromJson(Map<String, dynamic> json) => ProductOrder(
+        orderNo: json['orderNo'].toString(),
+        productId: (json['productId'] as num? ?? 0).toInt(),
+        productName: json['productName']?.toString() ?? '商品订单',
+        image: json['image']?.toString(),
+        quantity: (json['quantity'] as num? ?? 0).toInt(),
+        amount: (json['amount'] as num? ?? 0).toDouble(),
+        address: json['address']?.toString() ?? '',
+        status: (json['status'] as num? ?? 0).toInt(),
+        statusName: json['statusName']?.toString() ?? '待支付',
+        timeline: [
+          for (final event in (json['timeline'] as List? ?? const []))
+            TrackingEvent.fromJson(Map<String, dynamic>.from(event as Map)),
+        ],
+        bundleItems: [
+          for (final item in (json['bundleItems'] as List? ?? const []))
+            item.toString(),
+        ],
+        shippingFee: (json['shippingFee'] as num? ?? 0).toDouble(),
+        bundleProductIds: [
+          for (final id in (json['bundleProductIds'] as List? ?? const []))
+            (id as num).toInt(),
+        ],
+        bundleQuantities: {
+          for (final entry
+              in (json['bundleQuantities'] as Map? ?? const {}).entries)
+            int.parse(entry.key.toString()): (entry.value as num).toInt(),
+        },
+        afterSalesStatus: json['afterSalesStatus']?.toString(),
+        items: [
+          for (final item in (json['items'] as List? ?? const []))
+            PurchaseItem.fromJson(Map<String, dynamic>.from(item as Map)),
+        ],
+        farmerSuborders: [
+          for (final order in (json['farmerSuborders'] as List? ?? const []))
+            FarmerSubOrder.fromJson(Map<String, dynamic>.from(order as Map)),
+        ],
+        paymentStatus: json['paymentStatus']?.toString() ?? '演示支付',
+        routeId: json['routeId']?.toString(),
+        serviceDate: json['serviceDate']?.toString(),
+        pickupStation: json['pickupStation']?.toString(),
+        pickup: json['pickup'] == null
+            ? null
+            : PickupCredential.fromJson(
+                Map<String, dynamic>.from(json['pickup'] as Map),
+              ),
+        shipments: [
+          for (final item in (json['shipments'] as List? ?? const []))
+            ShipmentQuote.fromJson(Map<String, dynamic>.from(item as Map)),
+        ],
+        reservationExpiresAt: DateTime.tryParse(
+          json['reservationExpiresAt']?.toString() ?? '',
+        ),
+        refundId: json['refundId']?.toString(),
+        stockReleased: json['stockReleased'] == true,
+        capacityReserved: json['capacityReserved'] == true,
+      );
 }
 
 class AfterSalesRequest {
-  const AfterSalesRequest({
+  AfterSalesRequest({
     required this.id,
     required this.orderNo,
     required this.reason,
     required this.description,
     required this.status,
     this.imagePath,
+    this.amount = 0,
+    this.resolutionNote,
   });
 
   final int id;
   final String orderNo;
   final String reason;
   final String description;
-  final String status;
+  String status;
   final String? imagePath;
+  final double amount;
+  String? resolutionNote;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'orderNo': orderNo,
+        'reason': reason,
+        'description': description,
+        'status': status,
+        'imagePath': imagePath,
+        'amount': amount,
+        'resolutionNote': resolutionNote,
+      };
+
+  factory AfterSalesRequest.fromJson(Map<String, dynamic> json) =>
+      AfterSalesRequest(
+        id: (json['id'] as num).toInt(),
+        orderNo: json['orderNo'].toString(),
+        reason: json['reason']?.toString() ?? '其他',
+        description: json['description']?.toString() ?? '',
+        status: json['status']?.toString() ?? '处理中',
+        imagePath: json['imagePath']?.toString(),
+        amount: (json['amount'] as num? ?? 0).toDouble(),
+        resolutionNote: json['resolutionNote']?.toString(),
+      );
 }
 
 class BusVehicle {
@@ -148,24 +308,6 @@ class BusLine {
   final String to;
   final List<String> stops;
   final List<BusVehicle> vehicles;
-}
-
-class DeliveryRoute {
-  const DeliveryRoute({
-    required this.id,
-    required this.origin,
-    required this.destination,
-    required this.cutoffTime,
-    required this.arrivalTime,
-    required this.fee,
-  });
-
-  final String id;
-  final String origin;
-  final String destination;
-  final String cutoffTime;
-  final String arrivalTime;
-  final double fee;
 }
 
 class AddressEntry {
@@ -192,6 +334,24 @@ class NoticeEntry {
   final String time;
   final String? orderNo;
   bool isRead;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'body': body,
+        'time': time,
+        'orderNo': orderNo,
+        'isRead': isRead,
+      };
+
+  factory NoticeEntry.fromJson(Map<String, dynamic> json) => NoticeEntry(
+        (json['id'] as num).toInt(),
+        json['title']?.toString() ?? '',
+        json['body']?.toString() ?? '',
+        json['time']?.toString() ?? '',
+        json['orderNo']?.toString(),
+        json['isRead'] == true,
+      );
 }
 
 class FeedbackEntry {

@@ -10,6 +10,7 @@ import 'package:unicgp/features/assistant/data/speech_input.dart';
 import 'package:unicgp/features/assistant/domain/shopping_assistant.dart';
 import 'package:unicgp/features/assistant/presentation/traceability_card.dart';
 import 'package:unicgp/features/auth/application/auth_controller.dart';
+import 'package:unicgp/features/commerce/domain/commerce_models.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
 import 'package:unicgp/features/mall/domain/product.dart';
 import 'package:unicgp/features/mall/presentation/product_image.dart';
@@ -59,8 +60,8 @@ class _SmartGuideSheetState extends ConsumerState<SmartGuideSheet> {
     _messages.add(
       _GuideMessage(
         text: product == null
-            ? '想吃什么、送到哪里、什么时候要，都可以直接告诉我。'
-            : '关于${product.name}的采摘、保存、净重和售后，可以直接问。',
+            ? '告诉我商品、日期和自提点。当前使用本地规则导购，先核验库存与班次，再由你确认购买。'
+            : '关于${product.name}的规格、批次、保存和售后，可以直接问。',
       ),
     );
     _checkSpeech();
@@ -86,20 +87,23 @@ class _SmartGuideSheetState extends ConsumerState<SmartGuideSheet> {
   void _send([String? preset]) {
     final text = (preset ?? _inputController.text).trim();
     if (text.isEmpty) return;
+    final store = ref.read(demoStoreProvider);
     final reply = _assistant.answer(
       text,
-      catalog: ref.read(demoStoreProvider).products,
-      routes: ref.read(demoStoreProvider).deliveryRoutes,
+      catalog: store.products,
+      routes: store.deliveryRoutes,
       product: widget.product,
+      pickupStation: store.pickupLocation,
     );
     setState(() {
       _messages.add(_GuideMessage(text: text, fromUser: true));
       _messages.add(
         _GuideMessage(
           text: reply.text,
-          products: reply.products,
+          offers: reply.offers,
           bundle: reply.bundle,
           traceability: reply.traceability,
+          groupQuote: reply.groupQuote,
         ),
       );
     });
@@ -143,15 +147,29 @@ class _SmartGuideSheetState extends ConsumerState<SmartGuideSheet> {
     }
   }
 
-  void _openBundle(List<Product> products) {
-    ref.read(demoStoreProvider).prepareBundle(products);
+  void _openBundle(List<GuideOffer> offers) {
+    final store = ref.read(demoStoreProvider);
+    try {
+      for (final offer in offers) {
+        store.addToCart(
+          offer.product,
+          variantId: offer.variant.id,
+          quantity: offer.quantity,
+        );
+      }
+    } on StateError catch (error) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message.toString())),
+      );
+      return;
+    }
     Navigator.of(context).pop();
     final auth = ref.read(authControllerProvider);
     if (auth.status == AuthStatus.authenticated &&
         auth.session?.role == AppRole.customer) {
-      context.push('/bundle-checkout');
+      context.push('/checkout');
     } else {
-      context.push('/login?from=%2Fbundle-checkout', extra: true);
+      context.push('/login?from=%2Fcheckout', extra: true);
     }
   }
 
@@ -172,15 +190,20 @@ class _SmartGuideSheetState extends ConsumerState<SmartGuideSheet> {
               padding: const EdgeInsets.fromLTRB(20, 0, 8, 8),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.auto_awesome,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                  Icon(Icons.auto_awesome,
+                      color: Theme.of(context).colorScheme.primary),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      product == null ? '智能导购' : '商品助手',
-                      style: Theme.of(context).textTheme.titleLarge,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          product == null ? '智能导购' : '统一导购',
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        Text('本地规则 · 先核验再购买',
+                            style: Theme.of(context).textTheme.bodySmall),
+                      ],
                     ),
                   ),
                   IconButton(
@@ -284,16 +307,18 @@ class _GuideMessage {
   const _GuideMessage({
     required this.text,
     this.fromUser = false,
-    this.products = const [],
+    this.offers = const [],
     this.bundle = false,
     this.traceability = false,
+    this.groupQuote,
   });
 
   final String text;
   final bool fromUser;
-  final List<Product> products;
+  final List<GuideOffer> offers;
   final bool bundle;
   final bool traceability;
+  final CommerceQuote? groupQuote;
 }
 
 class _MessageView extends StatelessWidget {
@@ -305,7 +330,7 @@ class _MessageView extends StatelessWidget {
 
   final _GuideMessage message;
   final Product? product;
-  final ValueChanged<List<Product>> onBundle;
+  final ValueChanged<List<GuideOffer>> onBundle;
 
   @override
   Widget build(BuildContext context) {
@@ -334,25 +359,29 @@ class _MessageView extends StatelessWidget {
                 ),
                 child: Text(message.text),
               ),
-              for (final item in message.products)
-                _MatchedProduct(
-                  product: item,
+              for (final offer in message.offers)
+                _MatchedOffer(
+                  offer: offer,
                   onTap: () {
                     Navigator.of(context).pop();
-                    context.push('/product/${item.id}');
+                    context.push('/product/${offer.product.id}');
                   },
                 ),
               if (message.traceability && product != null)
                 TraceabilityCard(product: product!),
-              if (message.bundle && message.products.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: FilledButton.icon(
-                    onPressed: () => onBundle(message.products),
-                    icon: const Icon(Icons.playlist_add_check),
-                    label: const Text('确认组合清单'),
-                  ),
+              if (message.bundle && message.groupQuote != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  '共${message.groupQuote!.itemCount}件 · 含运费¥${message.groupQuote!.total.toStringAsFixed(2)}',
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: () => onBundle(message.offers),
+                  icon: const Icon(Icons.add_shopping_cart),
+                  label: const Text('确认加购并结算'),
+                ),
+              ],
             ],
           ),
         ),
@@ -361,46 +390,68 @@ class _MessageView extends StatelessWidget {
   }
 }
 
-class _MatchedProduct extends StatelessWidget {
-  const _MatchedProduct({required this.product, required this.onTap});
+class _MatchedOffer extends StatelessWidget {
+  const _MatchedOffer({required this.offer, required this.onTap});
 
-  final Product product;
+  final GuideOffer offer;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final shipment = offer.shipment;
     return Card(
       margin: const EdgeInsets.only(top: 8),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(
+          padding: const EdgeInsets.all(12),
+          child: Column(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child:
-                    ProductImage(image: product.image, height: 56, width: 56),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(product.name),
-                    Text(
-                      product.farmerName == null
-                          ? product.fromVillage ?? '产地直发'
-                          : '${product.fromVillage ?? '产地'} · ${product.farmerName}',
-                      style: Theme.of(context).textTheme.bodySmall,
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: ProductImage(
+                      image: offer.product.image,
+                      height: 64,
+                      width: 64,
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(offer.product.name),
+                        Text(
+                          '${offer.variant.label} · ${offer.product.farmerName ?? offer.product.fromVillage ?? '演示农户'}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        Text(
+                            '可售${offer.variant.stock}${offer.variant.unit} · 批次${offer.variant.batchId}'),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    '¥${offer.variant.price.toStringAsFixed(2)}',
+                    style:
+                        TextStyle(color: Theme.of(context).colorScheme.primary),
+                  ),
+                ],
               ),
-              Text(
-                '¥${product.price?.toStringAsFixed(2)}',
-                style: TextStyle(color: Theme.of(context).colorScheme.primary),
+              const Divider(height: 20),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${shipment.route.origin} → ${shipment.route.destination}\n'
+                  '${_date(shipment.serviceDate)} · ${_time(shipment.cutoff)}截单 · '
+                  '预计${_time(shipment.arrival)}到站\n'
+                  '数量${offer.quantity} · '
+                  '${offer.quantity == 1 ? '运费¥${shipment.fee.toStringAsFixed(2)}' : '运费随组合核验'}'
+                  '${shipment.route.dataMode == 'demo' ? ' · 演示班次' : ''}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
             ],
           ),
@@ -409,3 +460,11 @@ class _MatchedProduct extends StatelessWidget {
     );
   }
 }
+
+String _date(String value) {
+  final date = DateTime.tryParse(value);
+  return date == null ? value : '${date.month}月${date.day}日';
+}
+
+String _time(DateTime value) =>
+    '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';

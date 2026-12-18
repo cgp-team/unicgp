@@ -184,7 +184,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                         leading: Padding(
                           padding: const EdgeInsets.only(bottom: 24),
                           child: Tooltip(
-                            message: '掌上客货邮',
+                            message: '乡邮智联',
                             child: Icon(
                               Icons.route,
                               color: Theme.of(context).colorScheme.primary,
@@ -213,7 +213,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                           NavigationRailDestination(
                             icon: Icon(Icons.local_shipping_outlined),
                             selectedIcon: Icon(Icons.local_shipping),
-                            label: Text('包裹'),
+                            label: Text('订单'),
                           ),
                           NavigationRailDestination(
                             icon: Icon(Icons.person_outline),
@@ -256,7 +256,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                         NavigationDestination(
                           icon: Icon(Icons.local_shipping_outlined),
                           selectedIcon: Icon(Icons.local_shipping),
-                          label: '包裹',
+                          label: '订单',
                         ),
                         NavigationDestination(
                           icon: Icon(Icons.person_outline),

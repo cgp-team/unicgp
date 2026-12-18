@@ -1,4 +1,4 @@
-enum AppRole { customer, driver }
+enum AppRole { customer, driver, farmer, station }
 
 class AuthSession {
   const AuthSession({
@@ -31,9 +31,10 @@ class AuthSession {
       accessToken: accessToken,
       refreshToken: refreshToken,
       expiresAt: DateTime.tryParse(json['expiresTime']?.toString() ?? ''),
-      role: json['role'] == AppRole.driver.name
-          ? AppRole.driver
-          : AppRole.customer,
+      role: AppRole.values.firstWhere(
+        (role) => role.name == json['role'],
+        orElse: () => AppRole.customer,
+      ),
     );
   }
 

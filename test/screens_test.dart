@@ -84,7 +84,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('掌上客货邮'), findsOneWidget);
+    expect(find.text('乡邮智联'), findsOneWidget);
     expect(find.text('暂无平台公告'), findsOneWidget);
     expect(find.text('动态暂时加载失败'), findsNothing);
   });
@@ -214,7 +214,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.add_circle_outline));
     await tester.pumpAndSettle();
     expect(find.text('¥136.00'), findsOneWidget);
-    expect(find.text('立即购买'), findsOneWidget);
+    expect(find.text('去结算'), findsOneWidget);
 
     await tester.tap(find.byTooltip('收藏'));
     await tester.pump();
@@ -274,19 +274,17 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('product assistant opens traceability from the detail entry', (
+  testWidgets('product details open traceability from the fixed entry', (
     tester,
   ) async {
     await tester.pumpWidget(host(const ProductDetailScreen(productId: 1)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('问商品'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('查看溯源'));
+    await tester.tap(find.byTooltip('查看溯源'));
     await tester.pumpAndSettle();
 
-    expect(find.text('商品助手'), findsOneWidget);
     expect(find.text('产地溯源'), findsOneWidget);
     expect(find.text('云山村合作农户'), findsOneWidget);
+    expect(find.text('问商品'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

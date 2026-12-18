@@ -30,7 +30,7 @@ export default class HarmonyLiveView {
       return;
     }
     if (!await liveViewManager.isLiveViewEnabled()) {
-      result.success({ 'enabled': false, 'message': '请先在系统设置中允许掌上客货邮使用实况窗' });
+      result.success({ 'enabled': false, 'message': '请先在系统设置中允许乡邮智联使用实况窗' });
       return;
     }
     if (this.activeId !== 0 && this.activeId !== id) await this.stop();

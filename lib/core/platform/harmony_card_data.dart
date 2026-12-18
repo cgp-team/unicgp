@@ -26,7 +26,7 @@ class HarmonyCardData {
       }
     }
     return const HarmonyCardData(
-      title: '掌上客货邮',
+      title: '乡邮智联',
       subtitle: '暂无进行中的运单',
       status: '查看包裹',
       nextStop: '有新的寄件后，可在这里查看进度',

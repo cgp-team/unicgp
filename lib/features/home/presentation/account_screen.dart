@@ -109,6 +109,12 @@ class AccountScreen extends ConsumerWidget {
                           onTap: () => context.push('/orders'),
                         ),
                         ListTile(
+                          leading: const Icon(Icons.shopping_cart_outlined),
+                          title: const Text('购物车'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push('/cart'),
+                        ),
+                        ListTile(
                           leading: const Icon(Icons.favorite_outline),
                           title: const Text('我的收藏'),
                           trailing: const Icon(Icons.chevron_right),
@@ -161,6 +167,18 @@ class AccountScreen extends ConsumerWidget {
                   AppListGroup(
                     children: [
                       ListTile(
+                        leading: const Icon(Icons.inventory_2_outlined),
+                        title: const Text('寄件辅助'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/send'),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.directions_bus_outlined),
+                        title: const Text('公交线路'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push('/bus'),
+                      ),
+                      ListTile(
                         leading: const Icon(Icons.settings_outlined),
                         title: const Text('设置'),
                         trailing: const Icon(Icons.chevron_right),
@@ -169,7 +187,7 @@ class AccountScreen extends ConsumerWidget {
                       ListTile(
                         leading: const Icon(Icons.info_outline),
                         title: const Text('关于'),
-                        subtitle: const Text('掌上客货邮 · 版本 0.1.0'),
+                        subtitle: const Text('乡邮智联 · 版本 0.1.0'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('/about'),
                       ),

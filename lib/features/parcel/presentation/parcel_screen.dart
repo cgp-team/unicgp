@@ -55,7 +55,7 @@ class _ParcelScreenState extends ConsumerState<ParcelScreen> {
     if (auth.status != AuthStatus.authenticated ||
         auth.session?.role != AppRole.customer) {
       return Scaffold(
-        appBar: AppBar(title: const Text('包裹')),
+        appBar: AppBar(title: const Text('订单与自提')),
         body: ContentContainer(
           maxWidth: 560,
           child: Center(
@@ -91,7 +91,7 @@ class _ParcelScreenState extends ConsumerState<ParcelScreen> {
       initialIndex: showQueryTab ? 2 : 0,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('包裹'),
+          title: const Text('订单与自提'),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(48),
             child: Align(
@@ -100,8 +100,8 @@ class _ParcelScreenState extends ConsumerState<ParcelScreen> {
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: const TabBar(
                   tabs: [
-                    Tab(text: '我的寄货'),
                     Tab(text: '我的购物'),
+                    Tab(text: '我的寄货'),
                     Tab(text: '单号查询'),
                   ],
                 ),
@@ -114,8 +114,8 @@ class _ParcelScreenState extends ConsumerState<ParcelScreen> {
           fill: true,
           child: TabBarView(
             children: [
-              _CargoList(orders: store.cargoOrders),
               _ShoppingList(orders: store.productOrders),
+              _CargoList(orders: store.cargoOrders),
               ContentContainer(
                 maxWidth: 640,
                 fill: true,
@@ -263,7 +263,7 @@ class CargoTrackingScreen extends ConsumerWidget {
         actions: [
           ShareTextButton(
             service: shareService,
-            text: '掌上客货邮运单 ${order.orderNo}\n'
+            text: '乡邮智联运单 ${order.orderNo}\n'
                 '${order.cargoName} · ${order.statusName}\n'
                 '${order.pickupStation} → ${order.deliveryStation}\n'
                 '${order.eta}',

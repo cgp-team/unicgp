@@ -22,7 +22,13 @@ class AboutScreen extends ConsumerWidget {
           store.passwordFor(mobile),
         );
     if (!context.mounted) return;
-    context.go(mobile == DemoAccounts.driverMobile ? '/driver' : '/home');
+    final role = ref.read(authControllerProvider).session?.role;
+    context.go(switch (role) {
+      AppRole.driver => '/driver',
+      AppRole.farmer => '/farmer',
+      AppRole.station => '/station',
+      _ => '/home',
+    });
   }
 
   Future<void> _reset(BuildContext context, WidgetRef ref) async {
@@ -55,7 +61,12 @@ class AboutScreen extends ConsumerWidget {
     }
     ref.invalidate(demoStoreProvider);
     ref.invalidate(authRepositoryProvider);
-    context.go(role == AppRole.driver ? '/driver' : '/home');
+    context.go(switch (role) {
+      AppRole.driver => '/driver',
+      AppRole.farmer => '/farmer',
+      AppRole.station => '/station',
+      _ => '/home',
+    });
   }
 
   @override
@@ -82,7 +93,7 @@ class AboutScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           Center(
             child: Text(
-              '掌上客货邮',
+              '乡邮智联',
               style: Theme.of(context).textTheme.headlineSmall,
             ),
           ),
@@ -98,7 +109,7 @@ class AboutScreen extends ConsumerWidget {
                   Text('演示版', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 12),
                   const Text(
-                    '本版本使用内置数据，不连接服务器，也不会产生真实业务。订单和车辆状态在重启后重置；资料、偏好、收藏、最近查询与寄件草稿保存在本机，可在下方清除。智能导购使用内置规则，语音识别调用设备系统能力，上新提醒仅发送到站内消息。',
+                    '本版本使用内置演示数据，不连接真实交易后端。商品、购物车、订单、库存占用、退款和履约状态保存在本机，可在下方清除。支付与退款均为演示，不发生真实资金变动；班次与线路未接入运营方。智能导购使用本地规则，语音识别调用设备系统能力，提醒仅发送到站内消息。',
                   ),
                 ],
               ),
@@ -130,6 +141,39 @@ class AboutScreen extends ConsumerWidget {
                       _switchRole(context, ref, DemoAccounts.driverMobile),
                 ),
                 const Divider(indent: 56),
+                ListTile(
+                  leading: const Icon(Icons.agriculture_outlined),
+                  title: const Text('农户账号'),
+                  subtitle: Text(
+                    '${DemoAccounts.farmerMobile}\n密码 ${store.passwordFor(DemoAccounts.farmerMobile)}',
+                  ),
+                  trailing: const Icon(Icons.switch_account_outlined),
+                  onTap: () =>
+                      _switchRole(context, ref, DemoAccounts.farmerMobile),
+                ),
+                const Divider(indent: 56),
+                ListTile(
+                  leading: const Icon(Icons.storefront_outlined),
+                  title: const Text('站点账号'),
+                  subtitle: Text(
+                    '${DemoAccounts.stationMobile}\n密码 ${store.passwordFor(DemoAccounts.stationMobile)}',
+                  ),
+                  trailing: const Icon(Icons.switch_account_outlined),
+                  onTap: () =>
+                      _switchRole(context, ref, DemoAccounts.stationMobile),
+                ),
+                const Divider(indent: 56),
+                ListTile(
+                  leading: const Icon(Icons.diversity_1_outlined),
+                  title: const Text('合作农户账号'),
+                  subtitle: Text(
+                    '${DemoAccounts.partnerMobile}\n密码 ${store.passwordFor(DemoAccounts.partnerMobile)}',
+                  ),
+                  trailing: const Icon(Icons.switch_account_outlined),
+                  onTap: () =>
+                      _switchRole(context, ref, DemoAccounts.partnerMobile),
+                ),
+                const Divider(indent: 56),
                 const ListTile(
                   leading: Icon(Icons.sms_outlined),
                   title: Text('短信验证码'),
@@ -151,7 +195,7 @@ class AboutScreen extends ConsumerWidget {
           OutlinedButton.icon(
             onPressed: () => showLicensePage(
               context: context,
-              applicationName: '掌上客货邮',
+              applicationName: '乡邮智联',
               applicationVersion: '0.1.0',
               applicationLegalese: _photoCredits,
             ),

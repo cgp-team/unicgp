@@ -92,17 +92,18 @@ struct NativeTabBarView: View {
   let flutterViewController: FlutterViewController
 
   var body: some View {
-    if #available(iOS 26.0, *), model.visible {
+    if #available(iOS 26.0, *) {
       TabView(selection: Binding(
         get: { model.selectedIndex },
         set: { model.userSelect($0) }
       )) {
         Tab("首页", systemImage: "house", value: 0) { flutterContent }
         Tab("商城", systemImage: "storefront", value: 1) { flutterContent }
-        Tab("包裹", systemImage: "shippingbox", value: 2) { flutterContent }
+        Tab("订单", systemImage: "shippingbox", value: 2) { flutterContent }
         Tab("我的", systemImage: "person", value: 3) { flutterContent }
       }
       .tabBarMinimizeBehavior(.onScrollDown)
+      .toolbar(model.visible ? .visible : .hidden, for: .tabBar)
       .preferredColorScheme(model.dark ? .dark : .light)
     } else {
       flutterContent

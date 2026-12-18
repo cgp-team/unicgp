@@ -1,7 +1,7 @@
 @Entry
 @Component
 struct ParcelCard {
-  @LocalStorageProp('title') title: string = '掌上客货邮';
+  @LocalStorageProp('title') title: string = '乡邮智联';
   @LocalStorageProp('subtitle') subtitle: string = '暂无进行中的运单';
   @LocalStorageProp('status') status: string = '查看包裹';
   @LocalStorageProp('nextStop') nextStop: string = '有新的寄件后，可在这里查看进度';

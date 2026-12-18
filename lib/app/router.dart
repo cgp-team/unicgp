@@ -9,6 +9,11 @@ import 'package:unicgp/features/assistant/presentation/bundle_checkout_screen.da
 import 'package:unicgp/features/assistant/presentation/preferences_screen.dart';
 import 'package:unicgp/features/address/presentation/addresses_screen.dart';
 import 'package:unicgp/features/bus/presentation/bus_screen.dart';
+import 'package:unicgp/features/commerce/presentation/cart_screen.dart';
+import 'package:unicgp/features/commerce/presentation/checkout_screen.dart';
+import 'package:unicgp/features/commerce/presentation/farmer_product_edit_screen.dart';
+import 'package:unicgp/features/commerce/presentation/farmer_workspace_screen.dart';
+import 'package:unicgp/features/commerce/presentation/station_workspace_screen.dart';
 import 'package:unicgp/features/driver/presentation/driver_tools_screens.dart';
 import 'package:unicgp/features/driver/presentation/driver_workspace_screen.dart';
 import 'package:unicgp/features/home/presentation/about_screen.dart';
@@ -40,7 +45,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       if (auth.status == AuthStatus.unauthenticated) {
         if (location == '/startup') return '/home';
-        if (location.startsWith('/driver')) return '/home';
+        if (location.startsWith('/driver') ||
+            location.startsWith('/farmer') ||
+            location.startsWith('/station')) {
+          return '/home';
+        }
         if (_requiresCustomer(location)) {
           return '/login?from=${Uri.encodeComponent(routeState.uri.toString())}';
         }
@@ -48,17 +57,27 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       if (location.startsWith('/driver') &&
           auth.session?.role != AppRole.driver) {
-        return '/home';
+        return _roleHome(auth.session?.role);
+      }
+      if (location.startsWith('/farmer') &&
+          auth.session?.role != AppRole.farmer) {
+        return _roleHome(auth.session?.role);
+      }
+      if (location.startsWith('/station') &&
+          auth.session?.role != AppRole.station) {
+        return _roleHome(auth.session?.role);
       }
       if (_requiresCustomer(location) &&
           auth.session?.role != AppRole.customer) {
-        return '/driver';
+        return _roleHome(auth.session?.role);
       }
       if (location == '/login' && routeState.extra != null) {
         return null;
       }
       if (location == '/startup' || location == '/login') {
         if (auth.session?.role == AppRole.driver) return '/driver';
+        if (auth.session?.role == AppRole.farmer) return '/farmer';
+        if (auth.session?.role == AppRole.station) return '/station';
         final from = routeState.uri.queryParameters['from'];
         if (from != null &&
             from.startsWith('/') &&
@@ -78,6 +97,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/preferences',
         builder: (_, __) => const PreferencesScreen(),
       ),
+      GoRoute(path: '/cart', builder: (_, __) => const CartScreen()),
+      GoRoute(path: '/checkout', builder: (_, __) => const CheckoutScreen()),
       GoRoute(
         path: '/bundle-checkout',
         builder: (_, __) => const BundleCheckoutScreen(),
@@ -116,6 +137,25 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/shopping-order/:orderNo',
         builder: (_, state) => ShoppingOrderDetailScreen(
             orderNo: state.pathParameters['orderNo']!),
+      ),
+      GoRoute(
+        path: '/farmer',
+        builder: (_, __) => const FarmerWorkspaceScreen(),
+      ),
+      GoRoute(
+        path: '/farmer/product',
+        builder: (_, __) => const FarmerProductEditScreen(),
+      ),
+      GoRoute(
+        path: '/farmer/product/:id',
+        builder: (_, state) => FarmerProductEditScreen(
+          productId: int.tryParse(state.pathParameters['id'] ?? ''),
+          variantId: state.uri.queryParameters['variant'],
+        ),
+      ),
+      GoRoute(
+        path: '/station',
+        builder: (_, __) => const StationWorkspaceScreen(),
       ),
       GoRoute(
           path: '/driver', builder: (_, __) => const DriverWorkspaceScreen()),
@@ -171,10 +211,20 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
+String _roleHome(AppRole? role) {
+  return switch (role) {
+    AppRole.driver => '/driver',
+    AppRole.farmer => '/farmer',
+    AppRole.station => '/station',
+    _ => '/home',
+  };
+}
+
 bool _requiresCustomer(String location) {
   return location == '/profile' ||
       location == '/send' ||
       location == '/orders' ||
+      location == '/checkout' ||
       location == '/bundle-checkout' ||
       location.startsWith('/shopping-order/') ||
       location.startsWith('/after-sales/') ||
@@ -202,7 +252,7 @@ class StartupScreen extends StatelessWidget {
               child: Icon(Icons.route, color: colors.onPrimary, size: 38),
             ),
             const SizedBox(height: 20),
-            Text('掌上客货邮', style: Theme.of(context).textTheme.headlineSmall),
+            Text('乡邮智联', style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 24),
             const CircularProgressIndicator(),
           ],

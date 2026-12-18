@@ -97,7 +97,7 @@ class _AfterSalesScreenState extends ConsumerState<AfterSalesScreen> {
     final existing = store.afterSalesFor(widget.orderNo);
     return Scaffold(
       appBar: AppBar(
-        title: Text(existing == null ? '申请售后' : '售后详情'),
+        title: Text(existing == null ? '申请退款/售后' : '退款/售后详情'),
       ),
       body: existing != null
           ? ListView(
@@ -123,7 +123,13 @@ class _AfterSalesScreenState extends ConsumerState<AfterSalesScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    for (final reason in const ['坏果/腐损', '数量不符', '质量问题', '其他'])
+                    for (final reason in const [
+                      '坏果/腐损',
+                      '数量不符',
+                      '质量问题',
+                      '不再需要',
+                      '其他'
+                    ])
                       ChoiceChip(
                         label: Text(reason),
                         selected: _reason == reason,
@@ -169,7 +175,7 @@ class _AfterSalesScreenState extends ConsumerState<AfterSalesScreen> {
                 FilledButton.icon(
                   onPressed: _submitting ? null : _submit,
                   icon: const Icon(Icons.check),
-                  label: const Text('提交售后申请'),
+                  label: const Text('提交退款/售后申请'),
                 ),
               ],
             ),
@@ -191,7 +197,8 @@ class _SubmittedRequest extends StatelessWidget {
           emphasized: false,
           leading: AppStatusChip(request.status, icon: Icons.support_agent),
           title: request.reason,
-          subtitle: '订单 ${request.orderNo}',
+          subtitle:
+              '订单 ${request.orderNo}\n申请金额 ¥${request.amount.toStringAsFixed(2)}（演示）',
         ),
         const SizedBox(height: 20),
         Card(
@@ -203,6 +210,10 @@ class _SubmittedRequest extends StatelessWidget {
                 Text('问题描述', style: Theme.of(context).textTheme.titleSmall),
                 const SizedBox(height: 8),
                 Text(request.description),
+                if (request.resolutionNote?.isNotEmpty == true) ...[
+                  const SizedBox(height: 12),
+                  Text('处理说明：${request.resolutionNote}'),
+                ],
                 if (request.imagePath != null) ...[
                   const SizedBox(height: 16),
                   ImagePreviewButton(

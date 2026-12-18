@@ -40,7 +40,7 @@ class _UniCgpAppState extends ConsumerState<UniCgpApp> {
             isDark ? Brightness.light : Brightness.dark,
       ),
       child: MaterialApp.router(
-        title: '掌上客货邮',
+        title: '乡邮智联',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),

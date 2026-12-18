@@ -4,7 +4,7 @@ import { formBindingData, formInfo, formProvider } from '@kit.FormKit';
 import Want from '@ohos.app.ability.Want';
 
 export class HarmonyCardData {
-  title: string = '掌上客货邮';
+  title: string = '乡邮智联';
   subtitle: string = '暂无进行中的运单';
   status: string = '查看包裹';
   nextStop: string = '有新的寄件后，可在这里查看进度';

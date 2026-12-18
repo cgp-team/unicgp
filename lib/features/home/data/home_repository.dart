@@ -8,13 +8,30 @@ final memberProfileProvider = FutureProvider<MemberProfile?>((ref) {
   final auth = ref.watch(authControllerProvider);
   if (auth.status != AuthStatus.authenticated) return null;
   final store = ref.watch(demoStoreProvider);
-  if (auth.session?.role == AppRole.driver) {
+  final session = auth.session!;
+  if (session.role == AppRole.driver) {
     final driver = store.driverProfile;
     return MemberProfile(
       id: driver.driverId,
       nickname: driver.name,
       avatar: null,
       mobile: driver.mobile,
+    );
+  }
+  if (session.role == AppRole.farmer) {
+    return MemberProfile(
+      id: session.userId,
+      nickname: session.userId == 3 ? '李师傅家庭农场' : '陈姐生态农场',
+      avatar: null,
+      mobile: session.userId == 3 ? '13700137000' : '13500135000',
+    );
+  }
+  if (session.role == AppRole.station) {
+    return const MemberProfile(
+      id: 4,
+      nickname: '南坪自提点',
+      avatar: null,
+      mobile: '13600136000',
     );
   }
   return store.customerProfile;

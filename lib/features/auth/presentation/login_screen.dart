@@ -117,23 +117,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       context.go('/driver');
       return;
     }
+    if (session?.role == AppRole.farmer) {
+      context.go('/farmer');
+      return;
+    }
+    if (session?.role == AppRole.station) {
+      context.go('/station');
+      return;
+    }
     final routeState = GoRouterState.of(context);
     final from = routeState.uri.queryParameters['from'];
     if (from == null || !from.startsWith('/')) {
       context.go('/home');
       return;
     }
-    final parent = from.startsWith('/product/')
-        ? '/mall'
-        : from.startsWith('/parcel/')
-            ? '/parcel'
-            : from.startsWith('/shopping-order/')
-                ? '/orders'
-                : from == '/bundle-checkout'
-                    ? '/mall'
-                    : from == '/send'
-                        ? '/home'
-                        : null;
+    final parent = switch (from) {
+      '/checkout' => '/cart',
+      '/bundle-checkout' => '/mall',
+      '/send' => '/home',
+      _ when from.startsWith('/product/') => '/mall',
+      _ when from.startsWith('/parcel/') => '/parcel',
+      _ when from.startsWith('/shopping-order/') => '/orders',
+      _ => null,
+    };
     if (parent != null) {
       context.go(parent);
       context.push(from, extra: routeState.extra);
@@ -202,7 +208,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       Text(
-                        '掌上客货邮',
+                        '乡邮智联',
                         style: Theme.of(context)
                             .textTheme
                             .headlineMedium
@@ -213,7 +219,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        '客货同行，一路可达',
+                        '农户卖得出，居民买得到，班车送得达',
                         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                               color: colors.onSurfaceVariant,
                             ),
@@ -366,30 +372,52 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             : const Text('登录'),
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _submitting
-                                  ? null
-                                  : () =>
-                                      _quickLogin(DemoAccounts.customerMobile),
-                              icon: const Icon(Icons.person_outline),
-                              label: const Text('客户登录'),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _submitting
-                                  ? null
-                                  : () =>
-                                      _quickLogin(DemoAccounts.driverMobile),
-                              icon: const Icon(Icons.local_shipping_outlined),
-                              label: const Text('司机登录'),
-                            ),
-                          ),
-                        ],
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final width = (constraints.maxWidth - 12) / 2;
+                          return Wrap(
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: [
+                              _QuickRoleButton(
+                                width: width,
+                                label: '客户登录',
+                                icon: Icons.person_outline,
+                                onPressed: _submitting
+                                    ? null
+                                    : () => _quickLogin(
+                                        DemoAccounts.customerMobile),
+                              ),
+                              _QuickRoleButton(
+                                width: width,
+                                label: '农户登录',
+                                icon: Icons.agriculture_outlined,
+                                onPressed: _submitting
+                                    ? null
+                                    : () =>
+                                        _quickLogin(DemoAccounts.farmerMobile),
+                              ),
+                              _QuickRoleButton(
+                                width: width,
+                                label: '站点登录',
+                                icon: Icons.storefront_outlined,
+                                onPressed: _submitting
+                                    ? null
+                                    : () =>
+                                        _quickLogin(DemoAccounts.stationMobile),
+                              ),
+                              _QuickRoleButton(
+                                width: width,
+                                label: '司机登录',
+                                icon: Icons.local_shipping_outlined,
+                                onPressed: _submitting
+                                    ? null
+                                    : () =>
+                                        _quickLogin(DemoAccounts.driverMobile),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -398,6 +426,32 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _QuickRoleButton extends StatelessWidget {
+  const _QuickRoleButton({
+    required this.width,
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final double width;
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(label),
       ),
     );
   }

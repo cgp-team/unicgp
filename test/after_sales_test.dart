@@ -9,7 +9,7 @@ import 'package:unicgp/features/mall/presentation/after_sales_screen.dart';
 import 'package:unicgp/features/mall/presentation/shopping_orders_screen.dart';
 
 void main() {
-  test('after-sales requests preserve order state and prevent duplicates', () {
+  test('refund requests preserve previous state and prevent duplicates', () {
     final store = DemoStore();
     final order = store.productOrders.first;
     final first = store.submitAfterSales(
@@ -27,13 +27,14 @@ void main() {
     expect(identical(first, second), isTrue);
     expect(store.afterSales.length, 1);
     expect(order.status, 1);
-    expect(order.statusName, '配送中');
-    expect(order.afterSalesStatus, '处理中');
+    expect(order.statusName, '退款审核中');
+    expect(store.refundFor(order.orderNo)?.previousStatusName, '配送中');
+    expect(order.afterSalesStatus, '待审核');
     expect(store.notifications.first.orderNo, order.orderNo);
     expect(store.afterSalesFor(order.orderNo)?.imagePath, '/tmp/evidence.jpg');
   });
 
-  testWidgets('after-sales validates, submits and opens the existing request', (
+  testWidgets('refund form validates, submits and opens the existing request', (
     tester,
   ) async {
     final router = GoRouter(
@@ -64,7 +65,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView), const Offset(0, -420));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('提交售后申请'));
+    await tester.tap(find.text('提交退款/售后申请'));
     await tester.pump();
     expect(find.text('请填写问题描述'), findsOneWidget);
 
@@ -74,16 +75,16 @@ void main() {
     );
     await tester.drag(find.byType(ListView), const Offset(0, -420));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('提交售后申请'));
+    await tester.tap(find.text('提交退款/售后申请'));
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 5));
     await tester.drag(find.byType(ListView), const Offset(0, -420));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('查看售后'));
-    await tester.tap(find.text('查看售后'));
+    await tester.ensureVisible(find.text('查看退款/售后'));
+    await tester.tap(find.text('查看退款/售后'));
     await tester.pumpAndSettle();
 
-    expect(find.text('售后详情'), findsOneWidget);
+    expect(find.text('退款/售后详情'), findsOneWidget);
     expect(find.text('处理中'), findsOneWidget);
     expect(find.text('到货后发现部分商品腐损'), findsOneWidget);
     expect(

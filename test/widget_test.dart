@@ -5,7 +5,7 @@ import 'package:unicgp/app/app.dart';
 import 'package:unicgp/app/router.dart';
 import 'package:unicgp/core/session/session_storage.dart';
 import 'package:unicgp/core/session/session_store.dart';
-import 'package:unicgp/features/assistant/presentation/bundle_checkout_screen.dart';
+import 'package:unicgp/features/commerce/presentation/checkout_screen.dart';
 import 'package:unicgp/features/auth/application/auth_controller.dart';
 import 'package:unicgp/features/auth/data/auth_repository.dart';
 import 'package:unicgp/features/demo/data/demo_storage.dart';
@@ -41,9 +41,9 @@ void main() {
     await tester.pumpWidget(guestApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('掌上客货邮'), findsOneWidget);
-    expect(find.text('想去哪里，做什么？'), findsOneWidget);
-    expect(find.text('寄货、查件、购物和公交，点一下就开始'), findsOneWidget);
+    expect(find.text('乡邮智联'), findsOneWidget);
+    expect(find.text('本地鲜货，按班次自提'), findsOneWidget);
+    expect(find.text('选商品、看班次，知道何时何地取货'), findsOneWidget);
     expect(find.text('密码登录'), findsNothing);
     expect(find.text('商城'), findsWidgets);
     expect(find.text('我的'), findsOneWidget);
@@ -145,16 +145,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('¥136.00'), findsOneWidget);
 
-    await tester.tap(find.text('立即购买'));
+    await tester.tap(find.text('去结算'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('客户登录'));
     await tester.pumpAndSettle();
-    expect(find.text('¥136.00'), findsOneWidget);
+    expect(find.text('确认订单'), findsOneWidget);
+    await tester.ensureVisible(find.textContaining('136.00').first);
+    expect(find.textContaining('136.00'), findsWidgets);
     expect(find.byIcon(Icons.arrow_back), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('山货商城'), findsOneWidget);
+    expect(find.text('购物车 · 2件'), findsOneWidget);
+    expect(find.text('商品小计'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -184,27 +187,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('¥136.00'), findsOneWidget);
 
-    await tester.tap(find.text('立即购买'));
+    await tester.tap(find.text('去结算'));
     await tester.pumpAndSettle();
     expect(find.text('确认订单'), findsOneWidget);
-    expect(find.text('配送助手'), findsOneWidget);
-    expect(find.textContaining('停止接单'), findsOneWidget);
-    expect(find.text('叶菜等生鲜到货后建议24小时内取货。'), findsOneWidget);
-    await tester.tap(find.text('提交订单'));
+    expect(find.text('配送信息'), findsOneWidget);
+    expect(find.textContaining('截单'), findsWidgets);
+    expect(find.textContaining('取货期限'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('锁定库存并生成待支付订单'),
+      150,
+      scrollable: find.descendant(
+        of: find.byType(CheckoutScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.text('锁定库存并生成待支付订单'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('确认演示支付 ¥143.00'),
+      150,
+      scrollable: find.descendant(
+        of: find.byType(ShoppingOrderDetailScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(find.text('确认演示支付 ¥143.00'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
     final store = container.read(demoStoreProvider);
     expect(store.productOrders.first.quantity, 2);
-    expect(store.productOrders.first.amount, 136);
+    expect(store.productOrders.first.amount, 143);
+    expect(store.productOrders.first.paymentStatus, '演示支付');
     expect(store.products.first.stock, 196);
     expect(find.text('确认订单'), findsNothing);
     expect(find.byType(ShoppingOrderDetailScreen), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text(store.productOrders.first.orderNo),
+      -150,
+      scrollable: find.descendant(
+        of: find.byType(ShoppingOrderDetailScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
     expect(find.text(store.productOrders.first.orderNo), findsWidgets);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-    expect(find.text('商品介绍'), findsOneWidget);
-    expect(find.text('¥136.00'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('配送进度'),
+      150,
+      scrollable: find.descendant(
+        of: find.byType(ShoppingOrderDetailScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    expect(find.text('配送进度'), findsOneWidget);
   });
 
   testWidgets('guest guide creates a bundle order after customer login', (
@@ -212,54 +247,70 @@ void main() {
   ) async {
     await tester.pumpWidget(guestApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('AI导购'));
+    await tester.tap(find.byTooltip('智能导购'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('周末家庭聚餐'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('确认组合清单'));
+    await tester.ensureVisible(find.text('确认加购并结算'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('确认组合清单'));
+    await tester.tap(find.text('确认加购并结算'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('客户登录'));
     await tester.pumpAndSettle();
 
-    expect(find.text('确认组合订单'), findsOneWidget);
+    expect(find.text('确认订单'), findsOneWidget);
+    expect(find.byType(CheckoutScreen), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('配送助手'),
-      120,
+      find.text('配送信息'),
+      150,
       scrollable: find.descendant(
-        of: find.byType(BundleCheckoutScreen),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Scrollable &&
-              widget.axisDirection == AxisDirection.down,
-        ),
+        of: find.byType(CheckoutScreen),
+        matching: find.byType(Scrollable),
       ),
     );
-    expect(find.text('配送助手'), findsOneWidget);
+    expect(find.text('配送信息'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('提交组合订单'),
-      120,
+      find.text('锁定库存并生成待支付订单'),
+      150,
       scrollable: find.descendant(
-        of: find.byType(BundleCheckoutScreen),
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is Scrollable &&
-              widget.axisDirection == AxisDirection.down,
-        ),
+        of: find.byType(CheckoutScreen),
+        matching: find.byType(Scrollable),
       ),
     );
+    await tester.tap(find.text('锁定库存并生成待支付订单'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('提交组合订单'));
-    await tester.pumpAndSettle();
+    if (find.text('继续锁单').evaluate().isNotEmpty) {
+      await tester.tap(find.text('继续锁单'));
+      await tester.pumpAndSettle();
+    }
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(ShoppingOrderDetailScreen)),
     );
     final order = container.read(demoStoreProvider).productOrders.first;
-    expect(order.quantity, 4);
-    expect(order.bundleItems.length, 4);
-    expect(find.text('组合清单'), findsOneWidget);
+    expect(order.items.length, greaterThan(1));
+    expect(order.shipments.length, 1);
+    expect(order.statusName, '待支付');
+    expect(
+      order.quantity,
+      order.items.fold<int>(0, (sum, item) => sum + item.quantity),
+    );
+    await tester.scrollUntilVisible(
+      find.text('确认演示支付 ¥${order.amount.toStringAsFixed(2)}'),
+      150,
+      scrollable: find.descendant(
+        of: find.byType(ShoppingOrderDetailScreen),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.ensureVisible(
+      find.text('确认演示支付 ¥${order.amount.toStringAsFixed(2)}'),
+    );
+    await tester.tap(find.text('确认演示支付 ¥${order.amount.toStringAsFixed(2)}'));
+    await tester.pumpAndSettle();
+    expect(order.paymentStatus, '演示支付');
+    expect(find.text('配送进度'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

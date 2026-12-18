@@ -74,6 +74,15 @@ class _MallScreenState extends ConsumerState<MallScreen> {
         title: Text(_favoritesOnly ? '我的收藏' : '山货商城'),
         actions: [
           IconButton(
+            tooltip: '购物车',
+            onPressed: () => context.push('/cart'),
+            icon: Badge(
+              isLabelVisible: store.cartCount > 0,
+              label: Text('${store.cartCount}'),
+              child: const Icon(Icons.shopping_cart_outlined),
+            ),
+          ),
+          IconButton(
             tooltip: _favoritesOnly ? '显示全部' : '只看收藏',
             onPressed: () => setState(() => _favoritesOnly = !_favoritesOnly),
             icon: Icon(_favoritesOnly ? Icons.favorite : Icons.favorite_border),

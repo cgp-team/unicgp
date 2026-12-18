@@ -1,29 +1,49 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:unicgp/features/commerce/data/commerce_repository.dart';
+import 'package:unicgp/features/commerce/domain/commerce_models.dart';
 import 'package:unicgp/features/demo/data/demo_storage.dart';
 import 'package:unicgp/features/demo/domain/demo_models.dart';
 import 'package:unicgp/features/driver/domain/driver_models.dart';
 import 'package:unicgp/features/home/domain/home_models.dart';
 import 'package:unicgp/features/mall/domain/product.dart';
 
+part 'demo_store_commerce.dart';
+
 final demoStoreProvider = ChangeNotifierProvider<DemoStore>(
   (ref) => DemoStore(storage: ref.read(demoStorageProvider)),
 );
 
 class DemoStore extends ChangeNotifier {
-  DemoStore({DemoStorage? storage}) : _storage = storage {
+  DemoStore({
+    DemoStorage? storage,
+    CommerceRepository? commerceRepository,
+    DateTime Function()? clock,
+  })  : _storage = storage,
+        commerceRepository =
+            commerceRepository ?? const LocalCommerceRepository(),
+        _clock = clock ?? DateTime.now {
+    for (final order in productOrders) {
+      _normalizeOrder(order);
+    }
     restored = _restore();
   }
 
   final DemoStorage? _storage;
+  final CommerceRepository commerceRepository;
+  final DateTime Function() _clock;
+  final Duration reservationWindow = const Duration(minutes: 15);
   late final Future<void> restored;
   final Set<String> _dirtyKeys = {};
   Future<void> _storageOperations = Future<void>.value();
 
   Future<void> get persisted => _storageOperations;
+  List<CartEntry> cart = [];
+  final List<RefundRequest> refundRequests = [];
   Map<String, dynamic>? sendDraft;
   Map<String, String> _passwords = {};
   MemberProfile customerProfile = const MemberProfile(
@@ -179,12 +199,37 @@ class DemoStore extends ChangeNotifier {
       unit: '份',
       image: 'assets/products/lotus-green.jpg',
       badge: '清晨现采',
-      description: '新鲜莲蓬，接单后现采，每份约500克。',
-      stock: 36,
+      description: '新鲜莲蓬，具体采摘时间由农户接单后确认。',
       farmerName: '李师傅家庭农场',
-      harvestInfo: '接单后当日清晨采摘',
+      harvestInfo: '农户接单后确认采摘时间',
       routeId: 'JJ-NP',
       traceBatch: 'JJ-LP-001',
+      pickupHours: 24,
+      batches: [
+        HarvestBatch(
+          id: 'JJ-LP-001',
+          label: '清晨采摘批次（演示）',
+          note: '采摘时间以农户接单确认为准',
+        ),
+      ],
+      variants: [
+        ProductVariant(
+          id: 'v13-500',
+          label: '500克 / 份',
+          price: 19.9,
+          unit: '份',
+          stock: 24,
+          batchId: 'JJ-LP-001',
+        ),
+        ProductVariant(
+          id: 'v13-1000',
+          label: '1千克 / 袋',
+          price: 36.9,
+          unit: '袋',
+          stock: 12,
+          batchId: 'JJ-LP-001',
+        ),
+      ],
     ),
     const Product(
       id: 14,
@@ -195,11 +240,25 @@ class DemoStore extends ChangeNotifier {
       image: 'assets/products/lotus-pond.jpg',
       badge: '当日现采',
       description: '荷塘鲜采嫩莲蓬，盒装发货。',
-      stock: 24,
       farmerName: '陈姐生态农场',
-      harvestInfo: '接单后当日清晨采摘',
+      farmerId: 5,
+      harvestInfo: '农户接单后确认采摘时间',
       routeId: 'JJ-NP',
       traceBatch: 'JJ-LP-002',
+      pickupHours: 24,
+      batches: [
+        HarvestBatch(id: 'JJ-LP-002', label: '嫩莲蓬批次（演示）'),
+      ],
+      variants: [
+        ProductVariant(
+          id: 'v14-300',
+          label: '300克 / 盒',
+          price: 29.9,
+          unit: '盒',
+          stock: 24,
+          batchId: 'JJ-LP-002',
+        ),
+      ],
     ),
     const Product(
       id: 15,
@@ -210,22 +269,51 @@ class DemoStore extends ChangeNotifier {
       image: 'assets/products/lotus-green.jpg',
       badge: '产地直发',
       description: '家庭分享装鲜莲蓬，约1千克。',
-      stock: 18,
       farmerName: '周师傅荷塘',
-      harvestInfo: '接单后当日清晨采摘',
+      farmerId: 5,
+      harvestInfo: '农户接单后确认采摘时间',
       routeId: 'JJ-NP',
       traceBatch: 'JJ-LP-003',
+      pickupHours: 24,
+      batches: [
+        HarvestBatch(id: 'JJ-LP-003', label: '家庭装批次（演示）'),
+      ],
+      variants: [
+        ProductVariant(
+          id: 'v15-1000',
+          label: '1千克 / 袋',
+          price: 39.9,
+          unit: '袋',
+          stock: 18,
+          batchId: 'JJ-LP-003',
+        ),
+      ],
     ),
-  ];
+  ]
+      .map((item) =>
+          item.routeId == null ? item.copyWith(routeId: 'DEMO-NP') : item)
+      .toList();
 
   final List<DeliveryRoute> deliveryRoutes = [
-    const DeliveryRoute(
+    DeliveryRoute(
       id: 'JJ-NP',
       origin: '江津区',
       destination: '南坪自提点',
       cutoffTime: '11:00',
       arrivalTime: '16:00',
       fee: 3,
+      extraItemFee: 0.5,
+      capacity: 24,
+    ),
+    DeliveryRoute(
+      id: 'DEMO-NP',
+      origin: '产地集货点（演示）',
+      destination: '南坪自提点',
+      cutoffTime: '14:00',
+      arrivalTime: '18:00',
+      fee: 6,
+      extraItemFee: 1,
+      capacity: 60,
     ),
   ];
 
@@ -241,9 +329,6 @@ class DemoStore extends ChangeNotifier {
   String tastePreference = '时令新鲜';
   String pickupLocation = '南坪自提点';
   bool seasonalAlertsEnabled = false;
-  List<int> pendingBundleProductIds = [];
-  Map<int, int> pendingBundleQuantities = {};
-
   List<Product> get seasonalProducts {
     final pattern = switch (tastePreference) {
       '清淡饮食' => RegExp('蔬菜|鸡蛋|茶|桃片'),
@@ -340,7 +425,7 @@ class DemoStore extends ChangeNotifier {
     ),
   ];
 
-  final List<ProductOrder> productOrders = [
+  List<ProductOrder> productOrders = [
     ProductOrder(
       orderNo: 'SC20261202006',
       productId: 2,
@@ -491,33 +576,13 @@ class DemoStore extends ChangeNotifier {
     required String description,
     String? imagePath,
   }) {
-    final existing = afterSalesFor(orderNo);
-    if (existing != null) return existing;
-    if (description.trim().isEmpty) throw StateError('请填写问题描述');
-    final order = productOrders.firstWhere((item) => item.orderNo == orderNo);
-    final request = AfterSalesRequest(
-      id: afterSales.length + 1,
+    final refund = requestRefund(
       orderNo: orderNo,
       reason: reason,
-      description: description.trim(),
+      description: description,
       imagePath: imagePath,
-      status: '处理中',
     );
-    afterSales.insert(0, request);
-    order.afterSalesStatus = '处理中';
-    notifications.insert(
-      0,
-      NoticeEntry(
-        notifications.length + 1,
-        '售后申请已提交',
-        '$reason · 等待平台核实',
-        '刚刚',
-        orderNo,
-        false,
-      ),
-    );
-    notifyListeners();
-    return request;
+    return afterSalesFor(refund.orderNo)!;
   }
 
   final List<FeedbackEntry> feedback = [
@@ -532,6 +597,11 @@ class DemoStore extends ChangeNotifier {
   ];
 
   int get unreadCount => notifications.where((item) => !item.isRead).length;
+
+  void _commitCommerce() {
+    notifyListeners();
+    unawaited(_write('commerce_v1', jsonEncode(_commerceSnapshot())));
+  }
 
   void savePreferences({
     String? taste,
@@ -565,175 +635,12 @@ class DemoStore extends ChangeNotifier {
         })));
   }
 
-  void prepareBundle(List<Product> selection) {
-    pendingBundleProductIds = [for (final item in selection) item.id];
-    pendingBundleQuantities = {for (final item in selection) item.id: 1};
-  }
-
-  int pendingBundleQuantity(Product product) {
-    return pendingBundleQuantities[product.id] ?? 1;
-  }
-
-  void updateBundleQuantity(int productId, int quantity) {
-    final product = products.firstWhere((item) => item.id == productId);
-    if (!pendingBundleProductIds.contains(productId) ||
-        quantity < 1 ||
-        quantity > (product.stock ?? 0)) {
-      return;
-    }
-    pendingBundleQuantities = Map<int, int>.from(pendingBundleQuantities)
-      ..[productId] = quantity;
-    notifyListeners();
-  }
-
-  void removeBundleProduct(int productId) {
-    pendingBundleProductIds =
-        pendingBundleProductIds.where((id) => id != productId).toList();
-    pendingBundleQuantities = Map<int, int>.from(pendingBundleQuantities)
-      ..remove(productId);
-    notifyListeners();
-  }
-
-  List<Product> get pendingBundleProducts => products
-      .where((item) => pendingBundleProductIds.contains(item.id))
-      .toList();
-
-  ProductOrder placeProductBundle(List<Product> items, String address) {
-    int quantityFor(Product item) => pendingBundleQuantity(item);
-    if (items.length < 2 ||
-        items.any(
-            (item) => item.stock == null || item.stock! < quantityFor(item))) {
-      throw StateError('组合商品库存不足');
-    }
-    for (final item in items) {
-      _changeStock(item.id, -quantityFor(item));
-    }
-    final subtotal = items.fold<double>(
-      0,
-      (sum, item) => sum + (item.price?.toDouble() ?? 0) * quantityFor(item),
-    );
-    final totalQuantity = items.fold<int>(
-      0,
-      (sum, item) => sum + quantityFor(item),
-    );
-    final fee = routeFor(items.first)?.fee ?? 3;
-    final order = ProductOrder(
-      orderNo:
-          'ZH20261209${(productOrders.length + 20).toString().padLeft(3, '0')}',
-      productId: items.first.id,
-      productName: '周末家庭聚餐组合',
-      image: items.first.image,
-      quantity: totalQuantity,
-      amount: subtotal + fee,
-      address: address,
-      status: 0,
-      statusName: '待发货',
-      timeline: [
-        const TrackingEvent('刚刚', '组合订单已创建', '商品将按同线路合并备货与配载'),
-      ],
-      bundleItems: [
-        for (final item in items)
-          '${item.name} ×${quantityFor(item)} ${item.unit ?? '件'} · ¥${((item.price ?? 0) * quantityFor(item)).toStringAsFixed(2)}',
-      ],
-      shippingFee: fee,
-      bundleProductIds: [for (final item in items) item.id],
-      bundleQuantities: {for (final item in items) item.id: quantityFor(item)},
-    );
-    productOrders.insert(0, order);
-    notifications.insert(
-      0,
-      NoticeEntry(
-        notifications.length + 1,
-        '组合订单已创建',
-        '$totalQuantity件商品已合并配载，农户将分别备货。',
-        '刚刚',
-        order.orderNo,
-        false,
-      ),
-    );
-    pendingBundleProductIds = [];
-    pendingBundleQuantities = {};
-    notifyListeners();
-    return order;
-  }
-
   void toggleFavorite(int productId) {
     if (!favoriteProductIds.add(productId)) {
       favoriteProductIds.remove(productId);
     }
     notifyListeners();
     unawaited(_write('favorites', jsonEncode(favoriteProductIds.toList())));
-  }
-
-  void _changeStock(int productId, int delta) {
-    final index = products.indexWhere((item) => item.id == productId);
-    if (index < 0) throw StateError('商品不存在');
-    final current = products[index];
-    final nextStock = (current.stock ?? 0) + delta;
-    if (nextStock < 0) throw StateError('商品库存不足');
-    products = List<Product>.from(products);
-    products[index] = Product(
-      id: current.id,
-      name: current.name,
-      fromVillage: current.fromVillage,
-      price: current.price,
-      unit: current.unit,
-      image: current.image,
-      imageUrl: current.imageUrl,
-      badge: current.badge,
-      description: current.description,
-      stock: nextStock,
-      farmerName: current.farmerName,
-      harvestInfo: current.harvestInfo,
-      routeId: current.routeId,
-      traceBatch: current.traceBatch,
-    );
-  }
-
-  ProductOrder placeProductOrder(
-      Product product, int quantity, String address) {
-    if (quantity < 1) throw StateError('购买数量无效');
-    _changeStock(product.id, -quantity);
-    final order = ProductOrder(
-      orderNo:
-          'SC20261203${(productOrders.length + 20).toString().padLeft(3, '0')}',
-      productId: product.id,
-      productName: product.name,
-      image: product.image,
-      quantity: quantity,
-      amount: ((product.price ?? 0) * quantity).toDouble(),
-      address: address,
-      status: 0,
-      statusName: '待发货',
-      timeline: [const TrackingEvent('刚刚', '订单已创建', '商家将尽快备货')],
-    );
-    productOrders.insert(0, order);
-    notifications.insert(
-        0,
-        NoticeEntry(notifications.length + 1, '订单已创建',
-            '${product.name}已提交，商家将尽快备货。', '刚刚', order.orderNo, false));
-    notifyListeners();
-    return order;
-  }
-
-  void cancelProductOrder(String orderNo) {
-    final order = productOrders.firstWhere((item) => item.orderNo == orderNo);
-    if (order.status != 0) return;
-    if (order.bundleQuantities.isNotEmpty) {
-      for (final entry in order.bundleQuantities.entries) {
-        _changeStock(entry.key, entry.value);
-      }
-    } else if (order.bundleProductIds.isEmpty) {
-      _changeStock(order.productId, order.quantity);
-    } else {
-      for (final productId in order.bundleProductIds) {
-        _changeStock(productId, 1);
-      }
-    }
-    order.status = 3;
-    order.statusName = '已取消';
-    order.timeline.insert(0, const TrackingEvent('刚刚', '订单已取消', '本次订单不会产生费用'));
-    notifyListeners();
   }
 
   CargoOrder createCargoOrder({
@@ -782,6 +689,15 @@ class DemoStore extends ChangeNotifier {
   }
 
   void advanceCargo(String orderNo, {OrderEvidence? evidence}) {
+    if (productOrders.any((item) => item.orderNo == orderNo)) {
+      final order = _order(orderNo);
+      if (order.statusName == '待交接') {
+        stationHandover(orderNo, note: evidence?.note ?? '');
+      } else if (order.statusName == '运输中') {
+        stationArrive(orderNo);
+      }
+      return;
+    }
     final order = cargoOrders.firstWhere((item) => item.orderNo == orderNo);
     if (order.status < 2) {
       order.status = 2;
@@ -859,6 +775,11 @@ class DemoStore extends ChangeNotifier {
   void completeHandover(int id, {OrderEvidence? evidence}) {
     final handover = handovers.firstWhere((item) => item.id == id);
     if (handover.status == '已交接') return;
+    if (productOrders.any((item) => item.orderNo == handover.orderNo)) {
+      handover.evidence = evidence;
+      stationHandover(handover.orderNo, note: evidence?.note ?? '');
+      return;
+    }
     handover.status = '已交接';
     handover.evidence = evidence;
     notifications.insert(
@@ -916,6 +837,7 @@ class DemoStore extends ChangeNotifier {
         storage.read('recent'),
         storage.read('send_draft'),
         storage.read('passwords'),
+        storage.read('commerce_v1'),
       ]);
       if (!_dirtyKeys.contains('profile') && values[0] != null) {
         customerProfile = MemberProfile.fromJson(
@@ -949,6 +871,9 @@ class DemoStore extends ChangeNotifier {
       }
       if (!_dirtyKeys.contains('passwords') && values[5] != null) {
         _passwords = Map<String, String>.from(jsonDecode(values[5]!) as Map);
+      }
+      if (!_dirtyKeys.contains('commerce_v1') && values[6] != null) {
+        _restoreCommerce(values[6]!);
       }
       notifyListeners();
     } on Object {
@@ -1011,6 +936,7 @@ class DemoStore extends ChangeNotifier {
       'recent',
       'send_draft',
       'passwords',
+      'commerce_v1',
     ]) {
       if (!await _delete(key)) return false;
     }

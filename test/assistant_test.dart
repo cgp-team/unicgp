@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unicgp/features/assistant/domain/shopping_assistant.dart';
 import 'package:unicgp/features/commerce/data/commerce_repository.dart';
+import 'package:unicgp/features/commerce/domain/commerce_models.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
 
 void main() {
@@ -147,10 +148,15 @@ void main() {
       store.products.singleWhere((item) => item.id == 13),
       store.products.singleWhere((item) => item.id == 14),
     ];
-    store.prepareBundle(items);
-    store.updateBundleQuantity(13, 3);
+    store.addToCart(
+      items[0],
+      variantId: 'v13-500',
+      quantity: 3,
+    );
+    store.addToCart(items[1]);
 
-    final order = store.placeProductBundle(items, '南坪自提点');
+    final order = store.checkoutCart(pickupStation: '南坪自提点');
+    store.payProductOrder(order.orderNo);
 
     expect(order.farmerSuborders.length, 2);
     expect(order.quantity, 4);
@@ -184,8 +190,15 @@ void main() {
     final initialStock = product.stock!;
     final initialOrders = store.productOrders.length;
 
+    store.cart = [
+      CartEntry(
+        productId: product.id,
+        variantId: product.availableVariants.first.id,
+        quantity: initialStock + 1,
+      ),
+    ];
     expect(
-      () => store.placeProductOrder(product, initialStock + 1, '测试地址'),
+      () => store.checkoutCart(pickupStation: store.pickupStations.first),
       throwsStateError,
     );
     expect(store.productOrders.length, initialOrders);

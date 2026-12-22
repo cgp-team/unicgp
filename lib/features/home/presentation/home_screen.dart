@@ -111,13 +111,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       children: [const _FavoriteProducts(), _noticeSection(notices)],
     );
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'assistant-home',
-        tooltip: '智能导购',
-        onPressed: () => showSmartGuide(context),
-        icon: const Icon(Icons.auto_awesome),
-        label: const Text('AI导购'),
-      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _refresh,
@@ -368,28 +361,31 @@ class _ServiceButton extends StatelessWidget {
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Column(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: colors.outlineVariant.withValues(alpha: 0.65),
+        child: Tooltip(
+          message: label == 'AI导购' ? '智能导购' : label,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Column(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: colors.outlineVariant.withValues(alpha: 0.65),
+                      ),
                     ),
+                    child: Icon(icon, color: colors.primary, size: 25),
                   ),
-                  child: Icon(icon, color: colors.primary, size: 25),
-                ),
-                const SizedBox(height: 8),
-                Text(label, style: Theme.of(context).textTheme.labelLarge),
-              ],
+                  const SizedBox(height: 8),
+                  Text(label, style: Theme.of(context).textTheme.labelLarge),
+                ],
+              ),
             ),
           ),
         ),

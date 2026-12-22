@@ -27,7 +27,7 @@ jobs:
       - run: flutter test
       - run: flutter build apk --debug --no-pub
       - name: Upload Android APK
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: unicgp-android-debug
@@ -56,7 +56,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           package="unicgp-${version}-debug.apk"
           mv release/app-debug.apk "$package"
-          title="掌上客货邮 ${GITHUB_REF_NAME}"
+          title="乡邮智联 ${GITHUB_REF_NAME}"
           notes="Android 演示调试安装包，内置演示数据；未配置正式发布签名。iOS 与鸿蒙版本请在本地构建。"
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "$package" --repo "$GITHUB_REPOSITORY" --clobber

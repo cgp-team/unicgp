@@ -115,7 +115,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ),
                 title: Text(item.productName),
                 subtitle: Text(
-                    '${item.specification}\n${item.farmerName} · 批次 ${item.batchId}'),
+                    '${item.specification}\n${item.farmerName} · 批次 ${batchDisplayName(item.batchId)}'),
                 isThreeLine: true,
                 trailing: Text(
                     '×${item.quantity}\n¥${item.total.toStringAsFixed(2)}'),

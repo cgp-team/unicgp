@@ -1,3 +1,6 @@
+String batchDisplayName(String batchId) =>
+    batchId == 'default-batch' ? '标准批次（演示）' : batchId;
+
 class ProductVariant {
   const ProductVariant({
     required this.id,
@@ -244,6 +247,8 @@ class DeliveryRoute {
   final String dataMode;
 
   DeliveryRoute copyWith({
+    String? origin,
+    String? destination,
     String? cutoffTime,
     String? arrivalTime,
     double? fee,
@@ -253,16 +258,17 @@ class DeliveryRoute {
     double? extraItemFee,
     bool? cancelled,
     List<String>? cancelledDates,
+    bool clearServiceDate = false,
   }) =>
       DeliveryRoute(
         id: id,
-        origin: origin,
-        destination: destination,
+        origin: origin ?? this.origin,
+        destination: destination ?? this.destination,
         cutoffTime: cutoffTime ?? this.cutoffTime,
         arrivalTime: arrivalTime ?? this.arrivalTime,
         fee: fee ?? this.fee,
         operatingWeekdays: operatingWeekdays ?? this.operatingWeekdays,
-        serviceDate: serviceDate ?? this.serviceDate,
+        serviceDate: clearServiceDate ? null : serviceDate ?? this.serviceDate,
         capacity: capacity ?? this.capacity,
         reservedCapacity: reservedCapacity,
         extraItemFee: extraItemFee ?? this.extraItemFee,

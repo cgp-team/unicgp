@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unicgp/core/theme/app_theme.dart';
+import 'package:unicgp/core/session/session_storage.dart';
+import 'package:unicgp/core/session/session_store.dart';
+import 'package:unicgp/features/auth/application/auth_controller.dart';
+import 'package:unicgp/features/auth/data/auth_repository.dart';
 import 'package:unicgp/features/address/presentation/addresses_screen.dart';
 import 'package:unicgp/features/feedback/presentation/feedback_screen.dart';
 import 'package:unicgp/features/notification/presentation/notifications_screen.dart';
@@ -14,6 +18,7 @@ import 'package:unicgp/features/driver/presentation/driver_workspace_screen.dart
 import 'package:unicgp/features/home/data/home_repository.dart';
 import 'package:unicgp/features/home/domain/home_models.dart';
 import 'package:unicgp/features/home/presentation/home_screen.dart';
+import 'package:unicgp/features/home/presentation/account_screen.dart';
 import 'package:unicgp/features/mall/domain/product.dart';
 import 'package:unicgp/features/mall/presentation/mall_screen.dart';
 import 'package:unicgp/features/mall/presentation/product_detail_screen.dart';
@@ -211,6 +216,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView), const Offset(0, -450));
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -250));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.add_circle_outline));
     await tester.pumpAndSettle();
     expect(find.text('¥136.00'), findsOneWidget);
@@ -254,6 +261,8 @@ void main() {
     );
     expect(tester.getSize(productImage).width, lessThan(600));
     expect(find.byIcon(Icons.add_circle_outline), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -250));
+    await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.add_circle_outline));
     await tester.pumpAndSettle();
     expect(find.text('¥136.00'), findsOneWidget);
@@ -367,19 +376,32 @@ void main() {
     expect(find.text('已全部标为已读'), findsOneWidget);
   });
 
-  testWidgets('driver logout can be cancelled without changing the workspace', (
+  testWidgets('user page logout can be cancelled without changing session', (
     tester,
   ) async {
-    await tester.pumpWidget(host(const DriverWorkspaceScreen()));
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final sessionStore = SessionStore(_MemorySessionStorage());
+    final auth = AuthController(AuthRepository(), sessionStore);
+    await auth.passwordLogin(DemoAccounts.driverMobile, DemoAccounts.password);
+    await tester.pumpWidget(
+      host(
+        const AccountScreen(),
+        overrides: [authControllerProvider.overrideWith((ref) => auth)],
+      ),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('退出登录'));
+    final button = find.widgetWithText(OutlinedButton, '退出登录');
+    await tester.scrollUntilVisible(button, 200);
+    await tester.tap(button);
     await tester.pumpAndSettle();
 
-    expect(find.text('退出司机账号？'), findsOneWidget);
-    await tester.tap(find.text('继续工作'));
+    expect(find.text('退出当前账号？'), findsOneWidget);
+    await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
-    expect(find.byType(DriverWorkspaceScreen), findsOneWidget);
-    expect(find.text('王建国'), findsOneWidget);
+    expect(auth.state.status, AuthStatus.authenticated);
+    expect(sessionStore.session?.role.name, 'driver');
   });
 
   testWidgets('driver shift actions show confirmation and update state', (
@@ -413,4 +435,17 @@ void main() {
     expect(store.shifts.first.status, 2);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _MemorySessionStorage implements SessionStorage {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+
+  @override
+  Future<void> write(String value) async => this.value = value;
+
+  @override
+  Future<void> delete() async => value = null;
 }

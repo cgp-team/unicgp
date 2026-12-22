@@ -141,7 +141,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.drag(find.byType(ListView), const Offset(0, -450));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add_circle_outline));
+    final increase = find.byTooltip('增加数量');
+    await tester.scrollUntilVisible(increase, 150);
+    await tester.tap(increase);
     await tester.pumpAndSettle();
     expect(find.text('¥136.00'), findsOneWidget);
 
@@ -183,7 +185,9 @@ void main() {
 
     await tester.drag(find.byType(ListView), const Offset(0, -450));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.add_circle_outline));
+    final increase = find.byTooltip('增加数量');
+    await tester.scrollUntilVisible(increase, 150);
+    await tester.tap(increase);
     await tester.pumpAndSettle();
     expect(find.text('¥136.00'), findsOneWidget);
 

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:unicgp/core/session/auth_session.dart';
 import 'package:unicgp/core/theme/app_theme.dart';
 import 'package:unicgp/core/widgets/app_components.dart';
 import 'package:unicgp/core/widgets/responsive.dart';
@@ -40,14 +41,16 @@ class AccountScreen extends ConsumerWidget {
     );
     if (confirmed == true) {
       await ref.read(authControllerProvider.notifier).logout();
+      if (context.mounted) context.go('/home');
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(memberProfileProvider);
-    final signedIn =
-        ref.watch(authControllerProvider).status == AuthStatus.authenticated;
+    final auth = ref.watch(authControllerProvider);
+    final signedIn = auth.status == AuthStatus.authenticated;
+    final isCustomer = auth.session?.role == AppRole.customer;
     final unread = ref.watch(demoStoreProvider).unreadCount;
     return Scaffold(
       appBar: AppBar(title: const Text('我的')),
@@ -87,6 +90,7 @@ class AccountScreen extends ConsumerWidget {
                         : _ProfileCard(
                             user: user,
                             maskedMobile: _maskedMobile(user.mobile),
+                            canOpenProfile: isCustomer,
                           ),
                   ),
                   if (!signedIn) ...[
@@ -99,27 +103,35 @@ class AccountScreen extends ConsumerWidget {
                     ),
                   ],
                   if (signedIn) ...[
-                    const SizedBox(height: AppSpacing.xl),
+                    const SizedBox(height: AppSpacing.md),
+                    OutlinedButton.icon(
+                      onPressed: () => _confirmLogout(context, ref),
+                      icon: const Icon(Icons.logout),
+                      label: const Text('退出登录'),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
                     AppListGroup(
                       children: [
-                        ListTile(
-                          leading: const Icon(Icons.shopping_bag_outlined),
-                          title: const Text('我的购物'),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => context.push('/orders'),
-                        ),
-                        ListTile(
-                          leading: const Icon(Icons.shopping_cart_outlined),
-                          title: const Text('购物车'),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => context.push('/cart'),
-                        ),
-                        ListTile(
-                          leading: const Icon(Icons.favorite_outline),
-                          title: const Text('我的收藏'),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => context.go('/mall?favorites=1'),
-                        ),
+                        if (isCustomer) ...[
+                          ListTile(
+                            leading: const Icon(Icons.shopping_bag_outlined),
+                            title: const Text('我的购物'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => context.push('/orders'),
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.shopping_cart_outlined),
+                            title: const Text('购物车'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => context.push('/cart'),
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.favorite_outline),
+                            title: const Text('我的收藏'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => context.go('/mall?favorites=1'),
+                          ),
+                        ],
                         ListTile(
                           leading: const Icon(Icons.notifications_outlined),
                           title: const Text('消息'),
@@ -140,24 +152,26 @@ class AccountScreen extends ConsumerWidget {
                           ),
                           onTap: () => context.push('/notifications'),
                         ),
-                        ListTile(
-                          leading: const Icon(Icons.location_on_outlined),
-                          title: const Text('收货地址'),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => context.push('/addresses'),
-                        ),
-                        ListTile(
-                          leading: const Icon(Icons.feedback_outlined),
-                          title: const Text('意见反馈'),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => context.push('/feedback'),
-                        ),
-                        ListTile(
-                          leading: const Icon(Icons.restaurant_menu_outlined),
-                          title: const Text('偏好与推荐'),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => context.push('/preferences'),
-                        ),
+                        if (isCustomer) ...[
+                          ListTile(
+                            leading: const Icon(Icons.location_on_outlined),
+                            title: const Text('收货地址'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => context.push('/addresses'),
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.feedback_outlined),
+                            title: const Text('意见反馈'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => context.push('/feedback'),
+                          ),
+                          ListTile(
+                            leading: const Icon(Icons.restaurant_menu_outlined),
+                            title: const Text('偏好与推荐'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => context.push('/preferences'),
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -187,20 +201,12 @@ class AccountScreen extends ConsumerWidget {
                       ListTile(
                         leading: const Icon(Icons.info_outline),
                         title: const Text('关于'),
-                        subtitle: const Text('乡邮智联 · 版本 0.1.0'),
+                        subtitle: const Text('乡邮智联 · 版本 0.1.1'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () => context.push('/about'),
                       ),
                     ],
                   ),
-                  if (signedIn) ...[
-                    const SizedBox(height: AppSpacing.xl),
-                    OutlinedButton.icon(
-                      onPressed: () => _confirmLogout(context, ref),
-                      icon: const Icon(Icons.logout),
-                      label: const Text('退出登录'),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -241,16 +247,21 @@ class _GuestCard extends StatelessWidget {
 }
 
 class _ProfileCard extends StatelessWidget {
-  const _ProfileCard({required this.user, required this.maskedMobile});
+  const _ProfileCard({
+    required this.user,
+    required this.maskedMobile,
+    required this.canOpenProfile,
+  });
 
   final MemberProfile user;
   final String maskedMobile;
+  final bool canOpenProfile;
 
   @override
   Widget build(BuildContext context) {
     return Card(
       child: InkWell(
-        onTap: () => context.push('/profile'),
+        onTap: canOpenProfile ? () => context.push('/profile') : null,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
           padding: const EdgeInsets.all(20),

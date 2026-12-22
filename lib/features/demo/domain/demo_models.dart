@@ -30,6 +30,20 @@ class TransportLeg {
   final String to;
   final String vehicle;
   final String status;
+
+  Map<String, dynamic> toJson() => {
+        'from': from,
+        'to': to,
+        'vehicle': vehicle,
+        'status': status,
+      };
+
+  factory TransportLeg.fromJson(Map<String, dynamic> json) => TransportLeg(
+        json['from']?.toString() ?? '',
+        json['to']?.toString() ?? '',
+        json['vehicle']?.toString() ?? '',
+        json['status']?.toString() ?? '',
+      );
 }
 
 class OrderEvidence {
@@ -104,6 +118,70 @@ class CargoOrder {
   final String? photoPath;
   OrderEvidence? loadingEvidence;
   OrderEvidence? deliveryEvidence;
+
+  Map<String, dynamic> toJson() => {
+        'orderNo': orderNo,
+        'cargoName': cargoName,
+        'receiver': receiver,
+        'receiverMobile': receiverMobile,
+        'pickupStation': pickupStation,
+        'deliveryStation': deliveryStation,
+        'weightKg': weightKg,
+        'itemCount': itemCount,
+        'fee': fee,
+        'status': status,
+        'statusName': statusName,
+        'vehiclePlate': vehiclePlate,
+        'driverName': driverName,
+        'eta': eta,
+        'timeline': [for (final event in timeline) event.toJson()],
+        'legs': [for (final leg in legs) leg.toJson()],
+        'cargoType': cargoType,
+        'volumeM3': volumeM3,
+        'isFresh': isFresh,
+        'photoPath': photoPath,
+        'loadingEvidence': loadingEvidence?.toJson(),
+        'deliveryEvidence': deliveryEvidence?.toJson(),
+      };
+
+  factory CargoOrder.fromJson(Map<String, dynamic> json) => CargoOrder(
+        orderNo: json['orderNo']?.toString() ?? '',
+        cargoName: json['cargoName']?.toString() ?? '',
+        receiver: json['receiver']?.toString() ?? '',
+        receiverMobile: json['receiverMobile']?.toString() ?? '',
+        pickupStation: json['pickupStation']?.toString() ?? '',
+        deliveryStation: json['deliveryStation']?.toString() ?? '',
+        weightKg: (json['weightKg'] as num? ?? 0).toDouble(),
+        itemCount: (json['itemCount'] as num? ?? 0).toInt(),
+        fee: (json['fee'] as num? ?? 0).toDouble(),
+        status: (json['status'] as num? ?? 0).toInt(),
+        statusName: json['statusName']?.toString() ?? '待分配',
+        vehiclePlate: json['vehiclePlate']?.toString() ?? '待分配',
+        driverName: json['driverName']?.toString() ?? '待分配',
+        eta: json['eta']?.toString() ?? '',
+        timeline: [
+          for (final event in (json['timeline'] as List? ?? const []))
+            TrackingEvent.fromJson(Map<String, dynamic>.from(event as Map)),
+        ],
+        legs: [
+          for (final leg in (json['legs'] as List? ?? const []))
+            TransportLeg.fromJson(Map<String, dynamic>.from(leg as Map)),
+        ],
+        cargoType: json['cargoType']?.toString() ?? '普通货物',
+        volumeM3: (json['volumeM3'] as num?)?.toDouble(),
+        isFresh: json['isFresh'] == true,
+        photoPath: json['photoPath']?.toString(),
+        loadingEvidence: json['loadingEvidence'] == null
+            ? null
+            : OrderEvidence.fromJson(
+                Map<String, dynamic>.from(json['loadingEvidence'] as Map),
+              ),
+        deliveryEvidence: json['deliveryEvidence'] == null
+            ? null
+            : OrderEvidence.fromJson(
+                Map<String, dynamic>.from(json['deliveryEvidence'] as Map),
+              ),
+      );
 }
 
 class ProductOrder {
@@ -137,6 +215,7 @@ class ProductOrder {
     this.capacityReserved = false,
     this.loadingEvidence,
     this.deliveryEvidence,
+    this.shiftId,
   });
 
   final String orderNo;
@@ -168,6 +247,7 @@ class ProductOrder {
   bool capacityReserved;
   OrderEvidence? loadingEvidence;
   OrderEvidence? deliveryEvidence;
+  int? shiftId;
 
   Map<String, dynamic> toJson() => {
         'orderNo': orderNo,
@@ -203,6 +283,7 @@ class ProductOrder {
         'capacityReserved': capacityReserved,
         'loadingEvidence': loadingEvidence?.toJson(),
         'deliveryEvidence': deliveryEvidence?.toJson(),
+        'shiftId': shiftId,
       };
 
   factory ProductOrder.fromJson(Map<String, dynamic> json) => ProductOrder(
@@ -271,6 +352,7 @@ class ProductOrder {
             : OrderEvidence.fromJson(
                 Map<String, dynamic>.from(json['deliveryEvidence'] as Map),
               ),
+        shiftId: (json['shiftId'] as num?)?.toInt(),
       );
 }
 
@@ -350,6 +432,24 @@ class AddressEntry {
   bool isDefault;
 
   String get fullAddress => '$region$detail';
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'mobile': mobile,
+        'region': region,
+        'detail': detail,
+        'isDefault': isDefault,
+      };
+
+  factory AddressEntry.fromJson(Map<String, dynamic> json) => AddressEntry(
+        (json['id'] as num? ?? 0).toInt(),
+        json['name']?.toString() ?? '',
+        json['mobile']?.toString() ?? '',
+        json['region']?.toString() ?? '',
+        json['detail']?.toString() ?? '',
+        json['isDefault'] == true,
+      );
 }
 
 class NoticeEntry {
@@ -388,6 +488,18 @@ class FeedbackEntry {
   final String content;
   final String time;
   final String? reply;
+
+  Map<String, dynamic> toJson() => {
+        'content': content,
+        'time': time,
+        'reply': reply,
+      };
+
+  factory FeedbackEntry.fromJson(Map<String, dynamic> json) => FeedbackEntry(
+        json['content']?.toString() ?? '',
+        json['time']?.toString() ?? '',
+        json['reply']?.toString(),
+      );
 }
 
 class DriverHandover {
@@ -399,6 +511,7 @@ class DriverHandover {
     this.nextVehicle,
     this.status, {
     this.evidence,
+    this.shiftId,
   });
 
   final int id;
@@ -408,6 +521,7 @@ class DriverHandover {
   final String nextVehicle;
   String status;
   OrderEvidence? evidence;
+  final int? shiftId;
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -417,6 +531,7 @@ class DriverHandover {
         'nextVehicle': nextVehicle,
         'status': status,
         'evidence': evidence?.toJson(),
+        'shiftId': shiftId,
       };
 
   factory DriverHandover.fromJson(Map<String, dynamic> json) => DriverHandover(
@@ -431,5 +546,6 @@ class DriverHandover {
             : OrderEvidence.fromJson(
                 Map<String, dynamic>.from(json['evidence'] as Map),
               ),
+        shiftId: (json['shiftId'] as num?)?.toInt(),
       );
 }

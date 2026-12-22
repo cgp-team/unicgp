@@ -63,16 +63,14 @@ class _MallScreenState extends ConsumerState<MallScreen> {
     final products =
         store.products.where((item) => _matches(item, store)).toList();
     return Scaffold(
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'assistant-mall',
-        tooltip: '智能导购',
-        onPressed: () => showSmartGuide(context),
-        icon: const Icon(Icons.auto_awesome),
-        label: const Text('AI导购'),
-      ),
       appBar: AppBar(
         title: Text(_favoritesOnly ? '我的收藏' : '山货商城'),
         actions: [
+          IconButton(
+            tooltip: '智能导购',
+            onPressed: () => showSmartGuide(context),
+            icon: const Icon(Icons.auto_awesome),
+          ),
           IconButton(
             tooltip: '购物车',
             onPressed: () => context.push('/cart'),

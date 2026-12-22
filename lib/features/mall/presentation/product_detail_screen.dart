@@ -11,6 +11,7 @@ import 'package:unicgp/core/widgets/responsive.dart';
 import 'package:unicgp/features/assistant/presentation/smart_guide_sheet.dart';
 import 'package:unicgp/features/assistant/presentation/traceability_card.dart';
 import 'package:unicgp/features/auth/application/auth_controller.dart';
+import 'package:unicgp/features/commerce/data/commerce_repository.dart';
 import 'package:unicgp/features/commerce/domain/commerce_models.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
 import 'package:unicgp/features/mall/domain/product.dart';
@@ -117,6 +118,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
     final details = _ProductDetails(
       product: product,
       variant: variant,
+      deliveryText: _deliveryText(store, product),
       quantity: _quantity,
       onVariantChanged: (value) => setState(() {
         _variantId = value;
@@ -221,12 +223,19 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     ],
                   ),
                 ),
-                IconButton.filledTonal(
-                  tooltip: '加入购物车',
-                  onPressed: variant.stock > 0
-                      ? () => _addToCart(product, checkout: false)
-                      : null,
-                  icon: const Icon(Icons.shopping_cart_outlined),
+                SizedBox(
+                  width: 96,
+                  child: OutlinedButton.icon(
+                    onPressed: variant.stock > 0
+                        ? () => _addToCart(product, checkout: false)
+                        : null,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(96, 48),
+                      padding: EdgeInsets.zero,
+                    ),
+                    icon: const Icon(Icons.shopping_cart_outlined, size: 18),
+                    label: const Text('加购'),
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -234,7 +243,7 @@ class _ProductDetailScreenState extends ConsumerState<ProductDetailScreen> {
                     onPressed: variant.stock > 0
                         ? () => _addToCart(product, checkout: true)
                         : null,
-                    icon: const Icon(Icons.playlist_add_check),
+                    icon: const Icon(Icons.shopping_bag_outlined),
                     label: const Text('去结算'),
                   ),
                 ),
@@ -304,6 +313,7 @@ class _ProductDetails extends StatelessWidget {
   const _ProductDetails({
     required this.product,
     required this.variant,
+    required this.deliveryText,
     required this.quantity,
     required this.onVariantChanged,
     required this.onDecrease,
@@ -312,6 +322,7 @@ class _ProductDetails extends StatelessWidget {
 
   final Product product;
   final ProductVariant variant;
+  final String deliveryText;
   final int quantity;
   final ValueChanged<String> onVariantChanged;
   final VoidCallback? onDecrease;
@@ -362,6 +373,25 @@ class _ProductDetails extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(Icons.local_shipping_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      deliveryText,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           const Divider(),
           const SizedBox(height: 12),
           Text('商品介绍', style: Theme.of(context).textTheme.titleMedium),
@@ -387,7 +417,8 @@ class _ProductDetails extends StatelessWidget {
             },
           ),
           const SizedBox(height: 8),
-          Text('批次 ${variant.batchId} · 库存 ${variant.stock} ${variant.unit}'),
+          Text(
+              '批次 ${batchDisplayName(variant.batchId)} · 库存 ${variant.stock} ${variant.unit}'),
           const SizedBox(height: 16),
           Row(
             children: [
@@ -451,6 +482,22 @@ class _ProductDetails extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+String _deliveryText(DemoStore store, Product product) {
+  final route = store.routeFor(product);
+  if (route == null) return '暂无可确认班次，请以自提点现场规则为准';
+  try {
+    final service = nextService(route, DateTime.now());
+    final cutoff =
+        '${service.cutoff.hour.toString().padLeft(2, '0')}:${service.cutoff.minute.toString().padLeft(2, '0')}';
+    final arrival =
+        '${service.arrival.hour.toString().padLeft(2, '0')}:${service.arrival.minute.toString().padLeft(2, '0')}';
+    final date = DateTime.parse(service.date);
+    return '${route.destination}自提 · ${date.month}月${date.day}日 $cutoff 截单 / $arrival 到站 · 到站后 ${product.pickupHours} 小时内取货';
+  } on StateError {
+    return '${route.destination}自提 · 当前没有可确认的可达班次';
   }
 }
 

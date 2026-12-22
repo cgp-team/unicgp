@@ -24,7 +24,8 @@ void main() {
     final store = DemoStore();
     final product = store.products.first;
     final previousStock = product.stock!;
-    final shopping = store.placeProductOrder(product, 2, '重庆市南岸区测试地址');
+    store.addToCart(product, quantity: 2);
+    final shopping = store.checkoutCart(pickupStation: '南坪自提点');
     final cargo = store.createCargoOrder(
       cargoName: '测试货物',
       receiver: '收件人',

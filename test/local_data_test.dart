@@ -3,6 +3,7 @@ import 'package:unicgp/core/network/api_exception.dart';
 import 'package:unicgp/features/auth/data/auth_repository.dart';
 import 'package:unicgp/features/demo/data/demo_storage.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
+import 'package:unicgp/features/demo/domain/demo_models.dart';
 
 void main() {
   test('local data restores and reset clears every saved key', () async {
@@ -24,6 +25,19 @@ void main() {
       'type': '生鲜农品',
       'fresh': true,
     });
+    store.addAddress('测试收件人', '13800000000', '重庆市测试区', '测试路 1 号');
+    store.setDefaultAddress(3);
+    store.advanceShift(1);
+    store.advanceCargo(
+      store.cargoOrders[1].orderNo,
+      evidence: const OrderEvidence(
+        imagePath: '/tmp/loading.jpg',
+        note: '装车已核对',
+        time: '刚刚',
+      ),
+    );
+    store.markNotificationRead(1);
+    store.addFeedback('测试反馈');
 
     await store.persisted;
     final restored = DemoStore(storage: storage);
@@ -36,6 +50,15 @@ void main() {
     expect(restored.customerProfile.avatar, '/tmp/avatar.jpg');
     expect(restored.sendDraft?['cargo'], '手工红薯粉');
     expect(restored.passwordFor(DemoAccounts.customerMobile), '654321');
+    expect(
+      restored.addresses.singleWhere((item) => item.id == 3).isDefault,
+      isTrue,
+    );
+    expect(restored.shifts.singleWhere((item) => item.shiftId == 1).status, 1);
+    expect(restored.cargoOrders[1].loadingEvidence?.note, '装车已核对');
+    expect(restored.notifications.singleWhere((item) => item.id == 1).isRead,
+        isTrue);
+    expect(restored.feedback.first.content, '测试反馈');
 
     final repository = AuthRepository(store: restored);
     final session = await repository.passwordLogin(

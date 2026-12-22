@@ -48,6 +48,13 @@ class DriverStop {
   final int? sequenceNo;
   final int? plannedMinutes;
 
+  Map<String, dynamic> toJson() => {
+        'stationId': stationId,
+        'stationName': stationName,
+        'sequenceNo': sequenceNo,
+        'plannedMinutes': plannedMinutes,
+      };
+
   factory DriverStop.fromJson(Map<String, dynamic> json) {
     final id = json['stationId'];
     final name = json['stationName']?.toString();
@@ -87,6 +94,19 @@ class DriverShift {
   final int? loadedCount;
   final int? currentStationId;
   final List<DriverStop> stops;
+
+  Map<String, dynamic> toJson() => {
+        'shiftId': shiftId,
+        'shiftCode': shiftCode,
+        'routeName': routeName,
+        'plannedDepartureTime': plannedDepartureTime,
+        'plannedDurationMinutes': plannedDurationMinutes,
+        'status': status,
+        'statusName': statusName,
+        'loadedCount': loadedCount,
+        'currentStationId': currentStationId,
+        'stops': [for (final stop in stops) stop.toJson()],
+      };
 
   factory DriverShift.fromJson(Map<String, dynamic> json) {
     final id = json['shiftId'];

@@ -3,17 +3,6 @@ part of 'demo_store.dart';
 extension DemoStoreCommerce on DemoStore {
   int get cartCount => cart.fold(0, (sum, item) => sum + item.quantity);
 
-  List<int> get pendingBundleProductIds =>
-      [for (final item in cart) item.productId];
-
-  Map<int, int> get pendingBundleQuantities => {
-        for (final item in cart) item.productId: item.quantity,
-      };
-
-  List<Product> get pendingBundleProducts => products
-      .where((product) => pendingBundleProductIds.contains(product.id))
-      .toList();
-
   List<String> get pickupStations => List<String>.unmodifiable(
       {for (final route in deliveryRoutes) route.destination});
 
@@ -130,32 +119,6 @@ extension DemoStoreCommerce on DemoStore {
     _commitCommerce();
   }
 
-  void prepareBundle(List<Product> selection) {
-    cart = [
-      for (final product in selection)
-        CartEntry(
-          productId: product.id,
-          variantId: product.availableVariants.first.id,
-          quantity: 1,
-        ),
-    ];
-    _commitCommerce();
-  }
-
-  int pendingBundleQuantity(Product product) {
-    for (final item in cart) {
-      if (item.productId == product.id) return item.quantity;
-    }
-    return 1;
-  }
-
-  void updateBundleQuantity(int productId, int quantity) {
-    final product = products.firstWhere((item) => item.id == productId);
-    updateCartQuantity(productId, product.availableVariants.first.id, quantity);
-  }
-
-  void removeBundleProduct(int productId) => removeCartItem(productId);
-
   ProductOrder checkoutCart({
     required String pickupStation,
     DateTime? desiredDate,
@@ -165,38 +128,6 @@ extension DemoStoreCommerce on DemoStore {
       pickupStation: pickupStation,
       displayAddress: pickupStation,
       desiredDate: desiredDate,
-      clearCart: true,
-    );
-  }
-
-  ProductOrder placeProductOrder(
-    Product product,
-    int quantity,
-    String address,
-  ) {
-    return _checkout(
-      entries: [
-        CartEntry(
-          productId: product.id,
-          variantId: product.availableVariants.first.id,
-          quantity: quantity,
-        ),
-      ],
-      pickupStation: _legacyStation(address),
-      displayAddress: address,
-      autoPay: true,
-      statusName: '待发货',
-    );
-  }
-
-  ProductOrder placeProductBundle(List<Product> items, String address) {
-    if (items.length < 2) throw StateError('至少选择两款商品');
-    return _checkout(
-      entries: cart,
-      pickupStation: _legacyStation(address),
-      displayAddress: address,
-      autoPay: true,
-      statusName: '待发货',
       clearCart: true,
     );
   }
@@ -648,6 +579,9 @@ extension DemoStoreCommerce on DemoStore {
 
   void _ensureHandover(ProductOrder order) {
     if (handovers.any((item) => item.orderNo == order.orderNo)) return;
+    final shift = shifts.where((item) => (item.status ?? 0) < 2).firstOrNull ??
+        shifts.firstOrNull;
+    order.shiftId = shift?.shiftId;
     final nextId = handovers.fold(0, (value, item) => max(value, item.id)) + 1;
     handovers.add(
       DriverHandover(
@@ -655,9 +589,12 @@ extension DemoStoreCommerce on DemoStore {
         order.orderNo,
         '${order.productName} · ${order.quantity}件',
         order.pickupStation ?? order.address,
-        '客货邮班次（演示）',
+        shift == null
+            ? '待分配车辆'
+            : '${shift.shiftCode} · ${driverProfile.plateNo ?? '演示车辆'}',
         order.statusName == '待交接' ? '待交接' : '已交接',
         evidence: order.loadingEvidence,
+        shiftId: shift?.shiftId,
       ),
     );
   }
@@ -728,7 +665,7 @@ extension DemoStoreCommerce on DemoStore {
       return item.pickup?.code == code.trim();
     }).firstOrNull;
     if (order == null) return false;
-    if (order.pickup?.redeemedAt != null) return true;
+    if (order.pickup?.redeemedAt != null) return false;
     if (order.statusName != '待自提' ||
         _clock().isAfter(order.pickup!.expiresAt)) {
       return false;
@@ -853,6 +790,10 @@ extension DemoStoreCommerce on DemoStore {
     required int capacity,
     required List<int> operatingWeekdays,
     required bool cancelled,
+    String? origin,
+    String? destination,
+    String? serviceDate,
+    bool clearServiceDate = false,
   }) {
     final timePattern = RegExp(r'^([01]?\d|2[0-3]):[0-5]\d$');
     if (!timePattern.hasMatch(cutoffTime) ||
@@ -862,11 +803,27 @@ extension DemoStoreCommerce on DemoStore {
     final index = deliveryRoutes.indexWhere((item) => item.id == id);
     if (index < 0) throw StateError('班次不存在');
     final current = deliveryRoutes[index];
+    final nextOrigin = (origin ?? current.origin).trim();
+    final nextDestination = (destination ?? current.destination).trim();
+    if (nextOrigin.isEmpty ||
+        nextDestination.isEmpty ||
+        nextOrigin == nextDestination) {
+      throw StateError('请填写不同的起讫站');
+    }
+    if (!clearServiceDate && serviceDate != null) {
+      final parsed = DateTime.tryParse('${serviceDate}T00:00:00');
+      final normalized = parsed == null
+          ? ''
+          : '${parsed.year.toString().padLeft(4, '0')}-${parsed.month.toString().padLeft(2, '0')}-${parsed.day.toString().padLeft(2, '0')}';
+      if (normalized != serviceDate) throw StateError('班次日期格式应为 YYYY-MM-DD');
+    }
     if (fee < 0 || extraItemFee < 0 || capacity < current.reservedCapacity) {
       throw StateError('运费或容量设置无效');
     }
     if (operatingWeekdays.isEmpty) throw StateError('请至少选择一个运行日');
     final route = current.copyWith(
+      origin: nextOrigin,
+      destination: nextDestination,
       cutoffTime: cutoffTime,
       arrivalTime: arrivalTime,
       fee: fee,
@@ -874,6 +831,8 @@ extension DemoStoreCommerce on DemoStore {
       capacity: capacity,
       operatingWeekdays: operatingWeekdays,
       cancelled: cancelled,
+      serviceDate: serviceDate,
+      clearServiceDate: clearServiceDate,
     );
     deliveryRoutes[index] = route;
     if (cancelled) {
@@ -909,14 +868,6 @@ extension DemoStoreCommerce on DemoStore {
       code = 'XY${100000 + random.nextInt(900000)}';
     } while (productOrders.any((item) => item.pickup?.code == code));
     return code;
-  }
-
-  String _legacyStation(String address) {
-    for (final route in deliveryRoutes) {
-      if (route.destination == address) return address;
-    }
-    if (pickupStations.contains(pickupLocation)) return pickupLocation;
-    return deliveryRoutes.first.destination;
   }
 
   void _notice(String title, String body, String? orderNo) {

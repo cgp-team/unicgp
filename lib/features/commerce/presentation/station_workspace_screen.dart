@@ -21,10 +21,13 @@ class StationWorkspaceScreen extends ConsumerWidget {
         appBar: AppBar(
           title: const Text('站点工作台'),
           actions: [
-            IconButton(
-              tooltip: '账号与演示数据',
-              onPressed: () => context.push('/about'),
-              icon: const Icon(Icons.account_circle_outlined),
+            Tooltip(
+              message: '用户页',
+              child: TextButton.icon(
+                onPressed: () => context.push('/user'),
+                icon: const Icon(Icons.person_outline, size: 18),
+                label: const Text('用户页'),
+              ),
             ),
           ],
           bottom: const TabBar(
@@ -70,9 +73,13 @@ class _RouteRules extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.route),
-              title:
-                  Text('${route.id} · ${route.origin} → ${route.destination}'),
+              title: Text(
+                '${route.id} · ${route.origin} → ${route.destination}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
               subtitle: Text(
+                '${route.serviceDate == null ? '按运行日循环' : '指定日期 ${route.serviceDate}'}\n'
                 '${route.cutoffTime}截单 · ${route.arrivalTime}到站\n'
                 '容量${route.reservedCapacity}/${route.capacity} · '
                 '首件¥${route.fee.toStringAsFixed(2)} · 续件¥${route.extraItemFee.toStringAsFixed(2)}\n'
@@ -112,6 +119,11 @@ class _RouteEditForm extends ConsumerStatefulWidget {
 
 class _RouteEditFormState extends ConsumerState<_RouteEditForm> {
   final _formKey = GlobalKey<FormState>();
+  late final _origin = TextEditingController(text: widget.route.origin);
+  late final _destination =
+      TextEditingController(text: widget.route.destination);
+  late final _serviceDate =
+      TextEditingController(text: widget.route.serviceDate ?? '');
   late final _cutoff = TextEditingController(text: widget.route.cutoffTime);
   late final _arrival = TextEditingController(text: widget.route.arrivalTime);
   late final _fee = TextEditingController(text: '${widget.route.fee}');
@@ -124,7 +136,16 @@ class _RouteEditFormState extends ConsumerState<_RouteEditForm> {
 
   @override
   void dispose() {
-    for (final controller in [_cutoff, _arrival, _fee, _extraFee, _capacity]) {
+    for (final controller in [
+      _origin,
+      _destination,
+      _serviceDate,
+      _cutoff,
+      _arrival,
+      _fee,
+      _extraFee,
+      _capacity,
+    ]) {
       controller.dispose();
     }
     super.dispose();
@@ -135,6 +156,10 @@ class _RouteEditFormState extends ConsumerState<_RouteEditForm> {
     try {
       ref.read(demoStoreProvider).updateDeliveryRoute(
             id: widget.route.id,
+            origin: _origin.text,
+            destination: _destination.text,
+            serviceDate: _serviceDate.text.trim(),
+            clearServiceDate: _serviceDate.text.trim().isEmpty,
             cutoffTime: _cutoff.text,
             arrivalTime: _arrival.text,
             fee: double.parse(_fee.text),
@@ -168,6 +193,22 @@ class _RouteEditFormState extends ConsumerState<_RouteEditForm> {
               Text('${widget.route.id} · 班次规则',
                   style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 16),
+              TextFormField(
+                controller: _origin,
+                decoration: const InputDecoration(labelText: '起点站'),
+                validator: (value) =>
+                    value?.trim().isEmpty == true ? '请填写起点站' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _destination,
+                decoration: const InputDecoration(labelText: '终点站'),
+                validator: (value) =>
+                    value?.trim().isEmpty == true ? '请填写终点站' : null,
+              ),
+              const SizedBox(height: 12),
+              _DateField(controller: _serviceDate),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Expanded(
@@ -240,11 +281,75 @@ class _TimeField extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextFormField(
       controller: controller,
-      decoration: InputDecoration(labelText: label, hintText: 'HH:mm'),
+      readOnly: true,
+      onTap: () async {
+        final parts = controller.text.split(':');
+        final initial = TimeOfDay(
+          hour: int.tryParse(parts.first) ?? 8,
+          minute: parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0,
+        );
+        final picked =
+            await showTimePicker(context: context, initialTime: initial);
+        if (picked != null) {
+          controller.text =
+              '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+        }
+      },
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: 'HH:mm',
+        suffixIcon: const Icon(Icons.schedule_outlined),
+      ),
       validator: (value) =>
           RegExp(r'^([01]?\d|2[0-3]):[0-5]\d$').hasMatch(value ?? '')
               ? null
               : '请输入有效时间',
+    );
+  }
+}
+
+class _DateField extends StatelessWidget {
+  const _DateField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final initial = DateTime.tryParse(controller.text) ?? now;
+    return TextFormField(
+      controller: controller,
+      readOnly: true,
+      onTap: () async {
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: initial,
+          firstDate: DateTime(now.year - 1),
+          lastDate: DateTime(now.year + 2),
+        );
+        if (picked != null) {
+          controller.text =
+              '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+        }
+      },
+      decoration: InputDecoration(
+        labelText: '指定班次日期（可选）',
+        hintText: '选择日期，留空按运行日循环',
+        suffixIcon: IconButton(
+          tooltip: '清除指定日期',
+          onPressed: controller.clear,
+          icon: const Icon(Icons.close, size: 18),
+        ),
+      ),
+      validator: (value) {
+        final text = value?.trim() ?? '';
+        if (text.isEmpty) return null;
+        final parsed = DateTime.tryParse('${text}T00:00:00');
+        final normalized = parsed == null
+            ? ''
+            : '${parsed.year.toString().padLeft(4, '0')}-${parsed.month.toString().padLeft(2, '0')}-${parsed.day.toString().padLeft(2, '0')}';
+        return normalized == text ? null : '请输入有效日期';
+      },
     );
   }
 }
@@ -337,6 +442,12 @@ class _StationHandovers extends StatelessWidget {
   }
 }
 
+({String orderNo, String code})? parsePickupCredentialText(String text) {
+  final match = RegExp(r'(SC\d{6,})\s+([A-Z]{2}\d{6})').firstMatch(text);
+  if (match == null) return null;
+  return (orderNo: match.group(1)!, code: match.group(2)!);
+}
+
 class _PickupVerification extends ConsumerStatefulWidget {
   const _PickupVerification();
 
@@ -375,6 +486,20 @@ class _PickupVerificationState extends ConsumerState<_PickupVerification> {
     }
   }
 
+  Future<void> _paste() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final parsed = parsePickupCredentialText(data?.text ?? '');
+    if (parsed == null) {
+      setState(() => _error = '未识别到完整的订单号和核验码');
+      return;
+    }
+    setState(() {
+      _orderController.text = parsed.orderNo;
+      _codeController.text = parsed.code;
+      _error = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final pending = ref
@@ -407,6 +532,12 @@ class _PickupVerificationState extends ConsumerState<_PickupVerification> {
                     value?.trim().isEmpty == true ? '请输入核验码' : null,
                 onFieldSubmitted: (_) => _verify(),
               ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _paste,
+                icon: const Icon(Icons.content_paste_outlined),
+                label: const Text('粘贴并识别核验信息'),
+              ),
               const SizedBox(height: 16),
               FilledButton.icon(
                 onPressed: _verify,
@@ -421,6 +552,15 @@ class _PickupVerificationState extends ConsumerState<_PickupVerification> {
         const SizedBox(height: 24),
         Text('待自提订单', style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: 8),
+        if (pending.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 20),
+            child: MessageView(
+              icon: Icons.qr_code_2_outlined,
+              title: '暂无待自提订单',
+              message: '商品到站后会显示在这里，可直接点击填入订单号。',
+            ),
+          ),
         for (final order in pending)
           Card(
             child: ListTile(
@@ -447,7 +587,13 @@ class _StationRefunds extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (store.refundRequests.isEmpty) {
-      return const Center(child: Text('暂无退款申请'));
+      return const Center(
+        child: MessageView(
+          icon: Icons.support_agent_outlined,
+          title: '暂无退款申请',
+          message: '买家提交售后申请后会显示在这里。',
+        ),
+      );
     }
     return ListView(
       padding: AppBreakpoints.contentPadding(context, maxWidth: 760),

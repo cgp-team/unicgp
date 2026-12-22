@@ -267,4 +267,29 @@ void main() {
     expect(find.text('到站数量已核对'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('earnings reference uses completed order fees from the store', (
+    tester,
+  ) async {
+    final store = DemoStore();
+    store.advanceShift(1);
+    store.advanceShift(1);
+    final expected = store.cargoOrders
+            .where((item) => item.status == 4)
+            .fold<double>(0, (sum, item) => sum + item.fee) +
+        store.productOrders
+            .where((item) => item.status == 2)
+            .fold<double>(0, (sum, item) => sum + item.shippingFee);
+
+    await tester.pumpWidget(
+      host(
+        const DriverEarningsScreen(),
+        overrides: [demoStoreProvider.overrideWith((ref) => store)],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('¥${expected.toStringAsFixed(2)}'), findsOneWidget);
+    expect(find.textContaining('不代表司机实际结算金额'), findsOneWidget);
+  });
 }

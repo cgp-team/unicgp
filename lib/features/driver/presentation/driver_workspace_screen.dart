@@ -11,7 +11,6 @@ import 'package:unicgp/core/theme/app_theme.dart';
 import 'package:unicgp/core/widgets/app_components.dart';
 import 'package:unicgp/core/widgets/responsive.dart';
 import 'package:unicgp/core/widgets/state_views.dart';
-import 'package:unicgp/features/auth/application/auth_controller.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
 import 'package:unicgp/features/demo/domain/demo_models.dart';
 import 'package:unicgp/features/driver/data/driver_repository.dart';
@@ -21,35 +20,6 @@ import 'package:unicgp/features/driver/presentation/delivery_proof_sheet.dart';
 class DriverWorkspaceScreen extends ConsumerWidget {
   const DriverWorkspaceScreen({super.key});
 
-  Future<bool> _confirmLogout(BuildContext context) async {
-    final native = await HarmonyDialogs.confirm(
-      title: '退出司机账号？',
-      message: '退出后可重新使用司机账号进入工作台。',
-      confirmLabel: '退出登录',
-      cancelLabel: '继续工作',
-    );
-    if (native != null) return native;
-    if (!context.mounted) return false;
-    return await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('退出司机账号？'),
-            content: const Text('退出后可重新使用司机账号进入工作台。'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('继续工作'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('退出登录'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final workspace = ref.watch(driverWorkspaceProvider);
@@ -57,19 +27,18 @@ class DriverWorkspaceScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('司机工作台'),
         actions: [
+          Tooltip(
+            message: '用户页',
+            child: TextButton.icon(
+              onPressed: () => context.push('/user'),
+              icon: const Icon(Icons.person_outline, size: 18),
+              label: const Text('用户页'),
+            ),
+          ),
           IconButton(
             tooltip: '设置',
             onPressed: () => context.push('/settings'),
             icon: const Icon(Icons.tune_outlined),
-          ),
-          IconButton(
-            tooltip: '退出登录',
-            onPressed: () async {
-              if (await _confirmLogout(context)) {
-                await ref.read(authControllerProvider.notifier).logout();
-              }
-            },
-            icon: const Icon(Icons.logout),
           ),
         ],
       ),
@@ -234,8 +203,8 @@ class _DriverMenu extends StatelessWidget {
               label: '工作工具',
               options: const [
                 {'label': '排班', 'route': '/driver/routes'},
-                {'label': '收益', 'route': '/driver/earnings'},
-                {'label': '交接', 'route': '/driver/handovers'},
+                {'label': '收益参考', 'route': '/driver/earnings'},
+                {'label': '交接任务', 'route': '/driver/handovers'},
                 {'label': '消息', 'route': '/notifications'},
               ],
               onRoute: (route) => context.push(route),
@@ -249,8 +218,8 @@ class _DriverMenu extends StatelessWidget {
       child: Row(
         children: [
           _menu(context, Icons.route, '排班', '/driver/routes'),
-          _menu(context, Icons.payments_outlined, '收益', '/driver/earnings'),
-          _menu(context, Icons.handshake_outlined, '交接', '/driver/handovers'),
+          _menu(context, Icons.payments_outlined, '收益参考', '/driver/earnings'),
+          _menu(context, Icons.handshake_outlined, '交接任务', '/driver/handovers'),
           _menu(context, Icons.notifications_outlined, '消息', '/notifications'),
         ],
       ),

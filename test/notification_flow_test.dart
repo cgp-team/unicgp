@@ -41,8 +41,10 @@ void main() {
   ) async {
     final store = DemoStore();
     final products = [store.products[0], store.products[2]];
-    store.prepareBundle(products);
-    final bundle = store.placeProductBundle(products, '重庆市南岸区测试地址');
+    for (final product in products) {
+      store.addToCart(product);
+    }
+    final bundle = store.checkoutCart(pickupStation: '南坪自提点');
     await _pumpMessages(tester, store);
 
     await tester.tap(find.text('车辆即将到站'));
@@ -59,7 +61,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('组合订单已创建'));
+    await tester.tap(find.text('订单已锁定'));
     await tester.pumpAndSettle();
     expect(find.byType(ShoppingOrderDetailScreen), findsOneWidget);
     expect(find.text(bundle.orderNo), findsWidgets);

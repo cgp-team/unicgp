@@ -183,7 +183,7 @@ class _SmartGuideSheetState extends ConsumerState<SmartGuideSheet> {
       duration: AppMotion.duration(context, AppMotion.state),
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.8,
+        height: MediaQuery.sizeOf(context).height * 0.66,
         child: Column(
           children: [
             Padding(
@@ -214,6 +214,20 @@ class _SmartGuideSheetState extends ConsumerState<SmartGuideSheet> {
                 ],
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final suggestion in suggestions)
+                    ActionChip(
+                      label: Text(suggestion),
+                      onPressed: _listening ? null : () => _send(suggestion),
+                    ),
+                ],
+              ),
+            ),
             Expanded(
               child: ListView.separated(
                 controller: _scrollController,
@@ -225,20 +239,6 @@ class _SmartGuideSheetState extends ConsumerState<SmartGuideSheet> {
                   product: product,
                   onBundle: _openBundle,
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  for (final suggestion in suggestions)
-                    ActionChip(
-                      label: Text(suggestion),
-                      onPressed: _listening ? null : () => _send(suggestion),
-                    ),
-                ],
               ),
             ),
             if (_listening)
@@ -429,7 +429,7 @@ class _MatchedOffer extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         Text(
-                            '可售${offer.variant.stock}${offer.variant.unit} · 批次${offer.variant.batchId}'),
+                            '可售${offer.variant.stock}${offer.variant.unit} · 批次${batchDisplayName(offer.variant.batchId)}'),
                       ],
                     ),
                   ),

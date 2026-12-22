@@ -13,6 +13,7 @@ import 'package:unicgp/features/home/domain/home_models.dart';
 import 'package:unicgp/features/mall/domain/product.dart';
 
 part 'demo_store_commerce.dart';
+part 'demo_store_app_state.dart';
 
 final demoStoreProvider = ChangeNotifierProvider<DemoStore>(
   (ref) => DemoStore(storage: ref.read(demoStorageProvider)),
@@ -603,6 +604,11 @@ class DemoStore extends ChangeNotifier {
     unawaited(_write('commerce_v1', jsonEncode(_commerceSnapshot())));
   }
 
+  void _commitAppState() {
+    notifyListeners();
+    unawaited(_write('app_state_v1', jsonEncode(_appStateSnapshot())));
+  }
+
   void savePreferences({
     String? taste,
     String? pickup,
@@ -684,7 +690,7 @@ class DemoStore extends ChangeNotifier {
         0,
         NoticeEntry(notifications.length + 1, '寄件已提交',
             '${order.orderNo}已创建，等待分配班次。', '刚刚', order.orderNo, false));
-    notifyListeners();
+    _commitAppState();
     return order;
   }
 
@@ -752,7 +758,7 @@ class DemoStore extends ChangeNotifier {
     } else {
       return;
     }
-    notifyListeners();
+    _commitAppState();
   }
 
   void advanceShift(int shiftId) {
@@ -773,7 +779,21 @@ class DemoStore extends ChangeNotifier {
       currentStationId: current.currentStationId,
       stops: current.stops,
     );
-    notifyListeners();
+    for (final order in productOrders
+        .where(
+          (item) => item.shiftId == shiftId,
+        )
+        .toList()) {
+      if (nextStatus == 1 && order.statusName == '待交接') {
+        stationHandover(
+          order.orderNo,
+          note: '${current.shiftCode}班次已发车',
+        );
+      } else if (nextStatus == 2 && order.statusName == '运输中') {
+        stationArrive(order.orderNo);
+      }
+    }
+    _commitAppState();
   }
 
   void completeHandover(int id, {OrderEvidence? evidence}) {
@@ -800,37 +820,37 @@ class DemoStore extends ChangeNotifier {
         false,
       ),
     );
-    notifyListeners();
+    _commitCommerce();
   }
 
   void markNotificationRead(int id) {
     notifications.firstWhere((item) => item.id == id).isRead = true;
-    notifyListeners();
+    _commitCommerce();
   }
 
   void markAllNotificationsRead() {
     for (final item in notifications) {
       item.isRead = true;
     }
-    notifyListeners();
+    _commitCommerce();
   }
 
   void addAddress(String name, String mobile, String region, String detail) {
     addresses.add(AddressEntry(
         addresses.length + 1, name, mobile, region, detail, addresses.isEmpty));
-    notifyListeners();
+    _commitAppState();
   }
 
   void setDefaultAddress(int id) {
     for (final item in addresses) {
       item.isDefault = item.id == id;
     }
-    notifyListeners();
+    _commitAppState();
   }
 
   void addFeedback(String content) {
     feedback.insert(0, FeedbackEntry(content, '刚刚', null));
-    notifyListeners();
+    _commitAppState();
   }
 
   Future<void> _restore() async {
@@ -845,6 +865,7 @@ class DemoStore extends ChangeNotifier {
         storage.read('send_draft'),
         storage.read('passwords'),
         storage.read('commerce_v1'),
+        storage.read('app_state_v1'),
       ]);
       if (!_dirtyKeys.contains('profile') && values[0] != null) {
         customerProfile = MemberProfile.fromJson(
@@ -881,6 +902,9 @@ class DemoStore extends ChangeNotifier {
       }
       if (!_dirtyKeys.contains('commerce_v1') && values[6] != null) {
         _restoreCommerce(values[6]!);
+      }
+      if (!_dirtyKeys.contains('app_state_v1') && values[7] != null) {
+        _restoreAppState(values[7]!);
       }
       notifyListeners();
     } on Object {
@@ -944,6 +968,7 @@ class DemoStore extends ChangeNotifier {
       'send_draft',
       'passwords',
       'commerce_v1',
+      'app_state_v1',
     ]) {
       if (!await _delete(key)) return false;
     }

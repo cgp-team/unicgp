@@ -98,7 +98,7 @@ class AboutScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 4),
-          const Center(child: Text('版本 0.1.0')),
+          const Center(child: Text('版本 0.1.1')),
           const SizedBox(height: AppSpacing.xl),
           Card(
             child: Padding(
@@ -196,7 +196,7 @@ class AboutScreen extends ConsumerWidget {
             onPressed: () => showLicensePage(
               context: context,
               applicationName: '乡邮智联',
-              applicationVersion: '0.1.0',
+              applicationVersion: '0.1.1',
               applicationLegalese: _photoCredits,
             ),
             icon: const Icon(Icons.description_outlined),

@@ -10,10 +10,13 @@ import 'package:unicgp/core/session/session_store.dart';
 import 'package:unicgp/core/theme/app_theme.dart';
 import 'package:unicgp/features/auth/application/auth_controller.dart';
 import 'package:unicgp/features/auth/data/auth_repository.dart';
+import 'package:unicgp/features/commerce/presentation/farmer_product_edit_screen.dart';
 import 'package:unicgp/features/commerce/presentation/farmer_workspace_screen.dart';
 import 'package:unicgp/features/commerce/presentation/station_workspace_screen.dart';
 import 'package:unicgp/features/demo/data/demo_storage.dart';
 import 'package:unicgp/features/demo/data/demo_store.dart';
+
+import 'screens_test.dart' show host;
 
 class MemorySessionStorage implements SessionStorage {
   String? value;
@@ -81,10 +84,13 @@ void main() {
         testCase.$3,
       );
       expect(
-        find.text(testCase.$4 == AppRole.farmer ? '农户工作台' : '站点工作台'),
+        find.text(testCase.$4 == AppRole.farmer ? '李师傅家庭农场' : '站点工作台'),
         findsOneWidget,
       );
-      await tester.tap(find.byTooltip('账号与演示数据'));
+      await tester.tap(find.byTooltip('用户页'));
+      await tester.pumpAndSettle();
+      expect(find.text('我的'), findsOneWidget);
+      await tester.tap(find.text('关于'));
       await tester.pumpAndSettle();
       expect(find.text('演示版'), findsOneWidget);
     }
@@ -230,5 +236,188 @@ void main() {
     expect(
         store.productOrders.where((item) => item.statusName == '待自提'), isEmpty);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('station route form saves endpoints and service date', (
+    tester,
+  ) async {
+    final store = DemoStore(clock: () => DateTime(2026, 12, 18, 9));
+    await tester.pumpWidget(
+      host(
+        const StationWorkspaceScreen(),
+        overrides: [demoStoreProvider.overrideWith((ref) => store)],
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('编辑JJ-NP'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('起点站'), findsOneWidget);
+    expect(find.text('终点站'), findsOneWidget);
+    expect(find.text('指定班次日期（可选）'), findsOneWidget);
+    await tester.tap(find.byType(TextFormField).at(2));
+    await tester.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    Navigator.of(tester.element(find.byType(DatePickerDialog))).pop();
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), '江津区新服务站');
+    await tester.enterText(fields.at(1), '南坪新自提点');
+    final dateField = tester.widget<TextFormField>(fields.at(2));
+    dateField.controller!.text = '2026-12-25';
+    await tester.pump();
+    final save = find.text('保存班次规则');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    final route = store.deliveryRoutes.firstWhere((item) => item.id == 'JJ-NP');
+    expect(route.origin, '江津区新服务站');
+    expect(route.destination, '南坪新自提点');
+    expect(route.serviceDate, '2026-12-25');
+  });
+
+  testWidgets('user pages provide logout while workspaces only link to them', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final label in ['农户登录', '站点登录', '司机登录']) {
+      final container = ProviderContainer(
+        overrides: [
+          sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
+          demoStorageProvider.overrideWithValue(MemoryDemoStorage()),
+        ],
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const UniCgpApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      container.read(routerProvider).go('/login', extra: true);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(OutlinedButton, '退出登录'), findsNothing);
+      await tester.tap(find.byTooltip('用户页'));
+      await tester.pumpAndSettle();
+
+      final button = find.widgetWithText(OutlinedButton, '退出登录');
+      expect(button, findsOneWidget);
+      await tester.scrollUntilVisible(button, 200);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('退出当前账号？'), findsOneWidget);
+
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(container.read(authControllerProvider).status,
+          AuthStatus.authenticated);
+
+      await tester.scrollUntilVisible(button, 200);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, '退出登录'));
+      await tester.pumpAndSettle();
+      expect(container.read(authControllerProvider).status,
+          AuthStatus.unauthenticated);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    }
+  });
+
+  test('clipboard pickup text parser accepts complete pair only', () {
+    final parsed = parsePickupCredentialText('自提码\nSC202612180003  XY379409');
+    expect(parsed?.orderNo, 'SC202612180003');
+    expect(parsed?.code, 'XY379409');
+    expect(parsePickupCredentialText('SC202612180003'), isNull);
+  });
+
+  testWidgets(
+      'farmer route dropdown is expanded and ellipsized without overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      host(const FarmerProductEditScreen(productId: 1)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('login offers partner shortcut and account hints',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final container = ProviderContainer(
+      overrides: [
+        sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
+        demoStorageProvider.overrideWithValue(MemoryDemoStorage()),
+      ],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const UniCgpApp()),
+    );
+    await tester.pumpAndSettle();
+    container.read(routerProvider).go('/login', extra: true);
+    await tester.pumpAndSettle();
+
+    expect(find.text('合作农户登录'), findsOneWidget);
+    expect(find.text('演示账号与密码'), findsOneWidget);
+    await tester.tap(find.text('合作农户登录'));
+    await tester.pumpAndSettle();
+    expect(container.read(authControllerProvider).session?.userId, 5);
+    expect(find.text('陈姐生态农场'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
+  });
+
+  testWidgets('switching farmer account resets workspace to product tab', (
+    tester,
+  ) async {
+    final container = ProviderContainer(
+      overrides: [
+        sessionStorageProvider.overrideWithValue(MemorySessionStorage()),
+        demoStorageProvider.overrideWithValue(MemoryDemoStorage()),
+      ],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const UniCgpApp()),
+    );
+    await tester.pumpAndSettle();
+    container.read(routerProvider).go('/login', extra: true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('农户登录'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('订单备货'));
+    await tester.pumpAndSettle();
+    expect(
+      DefaultTabController.of(tester.element(find.byType(TabBar).first)).index,
+      1,
+    );
+
+    await container
+        .read(authControllerProvider.notifier)
+        .passwordLogin(DemoAccounts.partnerMobile, DemoAccounts.password);
+    await tester.pumpAndSettle();
+    expect(
+      DefaultTabController.of(tester.element(find.byType(TabBar).first)).index,
+      0,
+    );
+    expect(find.text('陈姐生态农场'), findsOneWidget);
+    expect(find.text('维护可售信息（演示）'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    container.dispose();
   });
 }

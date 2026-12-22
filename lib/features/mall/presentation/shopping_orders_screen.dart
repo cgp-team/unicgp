@@ -20,7 +20,7 @@ class ShoppingOrdersScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final orders = ref.watch(demoStoreProvider).productOrders;
     return Scaffold(
-      appBar: AppBar(title: const Text('我的购物')),
+      appBar: AppBar(title: const Text('购物订单')),
       body: orders.isEmpty
           ? const Center(child: Text('还没有购物订单'))
           : ListView.separated(
@@ -39,8 +39,8 @@ class ShoppingOrdersScreen extends ConsumerWidget {
                     ),
                     title: Text(order.productName),
                     subtitle: Text(
-                      '${order.statusName} · ${order.quantity}件\n'
-                      '¥${order.amount.toStringAsFixed(2)} · ${order.paymentStatus}',
+                      '${order.statusName} · ¥${order.amount.toStringAsFixed(2)}\n'
+                      '${order.quantity}件 · ${order.pickupStation ?? order.address}',
                     ),
                     isThreeLine: true,
                     trailing: const Icon(Icons.chevron_right),
@@ -172,7 +172,7 @@ class ShoppingOrderDetailScreen extends ConsumerWidget {
                 ),
                 title: Text(item.productName),
                 subtitle: Text(
-                    '${item.specification}\n${item.farmerName} · ${item.batchId}'),
+                    '${item.specification}\n${item.farmerName} · ${batchDisplayName(item.batchId)}'),
                 isThreeLine: true,
                 trailing: Text(
                     '×${item.quantity}\n¥${item.total.toStringAsFixed(2)}'),

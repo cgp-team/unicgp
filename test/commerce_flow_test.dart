@@ -91,7 +91,7 @@ void main() {
     final eventCount = order.timeline.length;
     expect(
       store.verifyPickup(order.pickup!.code, orderNo: order.orderNo),
-      isTrue,
+      isFalse,
     );
     expect(order.timeline.length, eventCount);
 
@@ -171,5 +171,143 @@ void main() {
       throwsStateError,
     );
     expect(store.deliveryRoutes.first.reservedCapacity, 0);
+  });
+
+  test('route editor updates endpoints and service date with validation', () {
+    final store = DemoStore(clock: () => DateTime(2026, 12, 18, 9));
+    final updated = store.updateDeliveryRoute(
+      id: 'JJ-NP',
+      origin: '江津区新服务站',
+      destination: '南坪新自提点',
+      serviceDate: '2026-12-20',
+      cutoffTime: '10:30',
+      arrivalTime: '15:30',
+      fee: 4,
+      extraItemFee: 0.8,
+      capacity: 30,
+      operatingWeekdays: const [6, 7],
+      cancelled: false,
+    );
+
+    expect(updated.origin, '江津区新服务站');
+    expect(updated.destination, '南坪新自提点');
+    expect(updated.serviceDate, '2026-12-20');
+    expect(updated.operatingWeekdays, const [6, 7]);
+
+    final cleared = store.updateDeliveryRoute(
+      id: 'JJ-NP',
+      serviceDate: null,
+      clearServiceDate: true,
+      cutoffTime: updated.cutoffTime,
+      arrivalTime: updated.arrivalTime,
+      fee: updated.fee,
+      extraItemFee: updated.extraItemFee,
+      capacity: updated.capacity,
+      operatingWeekdays: updated.operatingWeekdays,
+      cancelled: updated.cancelled,
+    );
+    expect(cleared.serviceDate, isNull);
+    expect(
+      () => store.updateDeliveryRoute(
+        id: 'JJ-NP',
+        serviceDate: '2026-02-30',
+        cutoffTime: updated.cutoffTime,
+        arrivalTime: updated.arrivalTime,
+        fee: updated.fee,
+        extraItemFee: updated.extraItemFee,
+        capacity: updated.capacity,
+        operatingWeekdays: updated.operatingWeekdays,
+        cancelled: updated.cancelled,
+      ),
+      throwsStateError,
+    );
+  });
+
+  test('checkout quotes the latest variant specification and price', () {
+    final store = DemoStore(clock: () => DateTime(2026, 12, 18, 9));
+    store.addToCart(
+      store.products.singleWhere((item) => item.id == 13),
+      variantId: 'v13-500',
+      quantity: 2,
+    );
+    store.saveFarmerProduct(
+      farmerId: 3,
+      productId: 13,
+      variantId: 'v13-500',
+      name: '江津现采莲蓬',
+      origin: '江津区',
+      specification: '500克精选装',
+      price: 23.5,
+      unit: '份',
+      stock: 20,
+      routeId: 'JJ-NP',
+      batchId: 'JJ-LP-NEW',
+      batchLabel: '新采摘批次（演示）',
+    );
+
+    final order = store.checkoutCart(pickupStation: '南坪自提点');
+    expect(order.items.single.unitPrice, 23.5);
+    expect(order.items.single.specification, '500克精选装');
+    expect(order.items.single.batchId, 'JJ-LP-NEW');
+    expect(order.amount, 50.5);
+  });
+
+  test('shopping order follows assigned shift departure and completion',
+      () async {
+    final storage = MemoryDemoStorage();
+    final store = DemoStore(
+      storage: storage,
+      clock: () => DateTime(2026, 12, 18, 9),
+    );
+    store.addToCart(
+      store.products.singleWhere((item) => item.id == 13),
+      variantId: 'v13-500',
+    );
+    final order = store.checkoutCart(pickupStation: '南坪自提点');
+    store.payProductOrder(order.orderNo);
+    final suborder = order.farmerSuborders.single;
+    store.farmerOrderAction(
+      farmerId: 3,
+      orderNo: order.orderNo,
+      suborderId: suborder.id,
+      action: 'accept',
+    );
+    store.farmerOrderAction(
+      farmerId: 3,
+      orderNo: order.orderNo,
+      suborderId: suborder.id,
+      action: 'ready',
+    );
+
+    final shiftId = order.shiftId;
+    expect(shiftId, isNotNull);
+    final handover = store.handovers.singleWhere(
+      (item) => item.orderNo == order.orderNo,
+    );
+    expect(handover.shiftId, shiftId);
+
+    store.advanceShift(shiftId!);
+    expect(order.statusName, '运输中');
+    expect(
+        store.shifts.singleWhere((item) => item.shiftId == shiftId).status, 1);
+
+    store.advanceShift(shiftId);
+    expect(order.statusName, '待自提');
+    expect(order.pickup, isNotNull);
+    await store.persisted;
+
+    final restored = DemoStore(storage: storage);
+    await restored.restored;
+    final restoredOrder = restored.productOrders.singleWhere(
+      (item) => item.orderNo == order.orderNo,
+    );
+    expect(restoredOrder.shiftId, shiftId);
+    expect(restoredOrder.statusName, '待自提');
+    expect(
+      restored.handovers
+          .singleWhere((item) => item.orderNo == order.orderNo)
+          .shiftId,
+      shiftId,
+    );
   });
 }

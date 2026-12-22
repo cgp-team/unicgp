@@ -415,9 +415,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     : () =>
                                         _quickLogin(DemoAccounts.driverMobile),
                               ),
+                              _QuickRoleButton(
+                                width: constraints.maxWidth,
+                                label: '合作农户登录',
+                                icon: Icons.group_outlined,
+                                onPressed: _submitting
+                                    ? null
+                                    : () =>
+                                        _quickLogin(DemoAccounts.partnerMobile),
+                              ),
                             ],
                           );
                         },
+                      ),
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: const Text('演示账号与密码'),
+                        children: const [
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(0, 0, 0, 12),
+                            child: Text(
+                              '密码均为 123456，短信验证码 123456。\n'
+                              '客户 13800138000 · 司机 13900139000\n'
+                              '农户 13700137000 · 站点 13600136000\n'
+                              '合作农户 13500135000',
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

@@ -184,13 +184,17 @@ class _FarmerProductEditScreenState
             DropdownButtonFormField<String>(
               // ignore: deprecated_member_use
               value: _routeId,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: '承运班次（演示）'),
               items: [
                 for (final route in routes)
                   DropdownMenuItem(
                     value: route.id,
                     child: Text(
-                        '${route.id} · ${route.origin} → ${route.destination}'),
+                      '${route.id} · ${route.origin} → ${route.destination}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
               onChanged: (value) {

@@ -16,16 +16,21 @@ class FarmerWorkspaceScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final farmerId = ref.watch(authControllerProvider).session?.userId ?? 3;
+    final farmName = farmerId == 3 ? '李师傅家庭农场' : '陈姐生态农场';
     return DefaultTabController(
+      key: ValueKey('farmer-tabs-$farmerId'),
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('农户工作台'),
+          title: Text(farmName),
           actions: [
-            IconButton(
-              tooltip: '账号与演示数据',
-              onPressed: () => context.push('/about'),
-              icon: const Icon(Icons.account_circle_outlined),
+            Tooltip(
+              message: '用户页',
+              child: TextButton.icon(
+                onPressed: () => context.push('/user'),
+                icon: const Icon(Icons.person_outline, size: 18),
+                label: const Text('用户页'),
+              ),
             ),
             IconButton(
               tooltip: '上架商品',
@@ -70,7 +75,7 @@ class _FarmerProducts extends ConsumerWidget {
       children: [
         const AppHero(
           emphasized: false,
-          title: '维护真实可售信息',
+          title: '维护可售信息（演示）',
           subtitle: '规格、价格、采摘批次和库存会同步到商城与导购。',
         ),
         const SizedBox(height: 16),
@@ -101,8 +106,11 @@ class _FarmerProducts extends ConsumerWidget {
                     ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
+                      onTap: () => context.push(
+                        '/farmer/product/${product.id}?variant=${variant.id}',
+                      ),
                       title: Text(variant.label),
-                      subtitle: Text('批次 ${variant.batchId}'),
+                      subtitle: Text('批次 ${batchDisplayName(variant.batchId)}'),
                       trailing: Text(
                           '${variant.stock}${variant.unit} · ¥${variant.price.toStringAsFixed(2)}'),
                     ),
@@ -123,19 +131,36 @@ class _FarmerProducts extends ConsumerWidget {
   }
 }
 
-class _FarmerOrders extends ConsumerWidget {
+class _FarmerOrders extends ConsumerStatefulWidget {
   const _FarmerOrders({required this.farmerId});
 
   final int farmerId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_FarmerOrders> createState() => _FarmerOrdersState();
+}
+
+class _FarmerOrdersState extends ConsumerState<_FarmerOrders> {
+  bool _activeOnly = true;
+
+  @override
+  Widget build(BuildContext context) {
     final store = ref.watch(demoStoreProvider);
     final entries = <({ProductOrder order, FarmerSubOrder suborder})>[
       for (final order in store.productOrders)
         for (final suborder in order.farmerSuborders)
-          if (suborder.farmerId == farmerId) (order: order, suborder: suborder),
+          if (suborder.farmerId == widget.farmerId)
+            (order: order, suborder: suborder),
     ];
+    final active = entries
+        .where(
+          (item) =>
+              item.order.status != 3 &&
+              item.order.statusName != '已完成' &&
+              item.order.statusName != '退款审核中',
+        )
+        .toList();
+    final visible = _activeOnly ? active : entries;
     if (entries.isEmpty) {
       return const Center(
         child: MessageView(
@@ -148,11 +173,27 @@ class _FarmerOrders extends ConsumerWidget {
     return ListView(
       padding: AppBreakpoints.contentPadding(context, maxWidth: 760),
       children: [
-        for (final entry in entries) ...[
+        SegmentedButton<bool>(
+          segments: [
+            ButtonSegment(value: true, label: Text('进行中（${active.length}）')),
+            ButtonSegment(value: false, label: Text('全部（${entries.length}）')),
+          ],
+          selected: {_activeOnly},
+          onSelectionChanged: (value) =>
+              setState(() => _activeOnly = value.first),
+        ),
+        const SizedBox(height: 12),
+        if (visible.isEmpty)
+          const MessageView(
+            icon: Icons.task_alt,
+            title: '当前没有进行中的备货',
+            message: '可切换到“全部”查看历史订单。',
+          ),
+        for (final entry in visible) ...[
           _FarmerOrderCard(
             order: entry.order,
             suborder: entry.suborder,
-            farmerId: farmerId,
+            farmerId: widget.farmerId,
           ),
           const SizedBox(height: 10),
         ],
@@ -199,6 +240,7 @@ class _FarmerOrderCard extends ConsumerWidget {
                   '${item.productName} · ${item.specification} ×${item.quantity}'),
             const SizedBox(height: 8),
             Text('${suborder.status} · ${order.paymentStatus}'),
+            Text('自提点：${order.pickupStation ?? order.address}'),
             if (order.paymentStatus != '演示支付') const Text('等待买家完成演示支付'),
             if (suborder.status == FarmerSubOrder.pending &&
                 order.paymentStatus == '演示支付') ...[
@@ -251,7 +293,15 @@ class _FarmerRefunds extends ConsumerWidget {
           .firstOrNull;
       return order?.items.any((item) => item.farmerId == farmerId) == true;
     }).toList();
-    if (requests.isEmpty) return const Center(child: Text('暂无退款申请'));
+    if (requests.isEmpty) {
+      return const Center(
+        child: MessageView(
+          icon: Icons.support_agent_outlined,
+          title: '暂无退款申请',
+          message: '买家提交售后申请后会显示在这里。',
+        ),
+      );
+    }
     return ListView(
       padding: AppBreakpoints.contentPadding(context, maxWidth: 760),
       children: [
